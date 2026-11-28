@@ -17,12 +17,17 @@ class Decision:
 
 class Recognition:
     def __init__(self, exercises, *, min_score, min_margin, min_share,
-                 window_seconds, max_votes, min_votes):
+                 window_seconds, max_votes, min_votes, hold_seconds=0):
         if not (0 <= min_score <= 1 and 0 <= min_margin <= 1 and 0.5 <= min_share <= 1):
             raise ValueError("Invalid recognition score or vote-share threshold")
         if not (isfinite(window_seconds) and window_seconds > 0 and
                 type(min_votes) is int and type(max_votes) is int and 1 <= min_votes <= max_votes):
             raise ValueError("Invalid recognition window or vote count")
+        if not isfinite(hold_seconds) or not 0 <= hold_seconds <= window_seconds:
+            raise ValueError("Recognition hold must fit within the vote window")
+        self.hold_seconds = hold_seconds
+        self.confirmed = None
+        self.last_support = -float("inf")
         self.exercises = tuple(exercises)
         self.min_score = min_score
         self.min_margin = min_margin
@@ -38,9 +43,15 @@ class Recognition:
             raise ValueError(f"Unknown manual exercise: {exercise}")
         if self.manual != exercise:
             self.votes.clear()
+            self.confirmed = None
             self.manual = exercise
 
-    def update(self, seconds: float, prediction: Prediction) -> Decision:
+    def uncertain(self, seconds, reason):
+        if self.confirmed and seconds - self.last_support <= self.hold_seconds:
+            return Decision(self.confirmed, "Auto", "Recent consensus", True)
+        return Decision("Unknown", "Auto", reason, True)
+
+    def update(self, seconds: float, prediction: Prediction, *, upright=False) -> Decision:
         if not isfinite(seconds) or seconds <= self.last_time:
             raise ValueError("Frame timestamps must be finite and strictly increasing")
         self.last_time = seconds
@@ -49,20 +60,27 @@ class Recognition:
         valid = not prediction.missing_input
         if self.manual is not None:
             return Decision(self.manual, "Manual", "Operator selection", valid)
+        if upright and self.confirmed == "Push-up":
+            self.confirmed = None
         if not valid:
             return Decision("Unknown", "Auto", "Missing landmarks", False)
+        if upright and prediction.exercise == "Push-up":
+            return self.uncertain(seconds, "Need horizontal torso")
         if prediction.top_score < self.min_score:
-            return Decision("Unknown", "Auto", "Low score", True)
+            return self.uncertain(seconds, "Low score")
         if prediction.margin < self.min_margin:
-            return Decision("Unknown", "Auto", "Small score margin", True)
+            return self.uncertain(seconds, "Small score margin")
 
         self.votes.append((seconds, prediction.exercise))
-        if len(self.votes) < self.min_votes:
-            return Decision("Unknown", "Auto", "Gathering votes", True)
-        counts = Counter(label for _, label in self.votes)
+        counts = Counter(label for _, label in self.votes if not (upright and label == "Push-up"))
+        support = counts.total()
+        if support < self.min_votes:
+            return self.uncertain(seconds, "Gathering votes")
         leaders = counts.most_common(2)
         winner, count = leaders[0]
         tied = len(leaders) == 2 and count == leaders[1][1]
-        if tied or count / len(self.votes) < self.min_share:
-            return Decision("Unknown", "Auto", "Split vote", True)
+        if tied or count / support < self.min_share:
+            return self.uncertain(seconds, "Split vote")
+        if winner == prediction.exercise:
+            self.confirmed, self.last_support = winner, seconds
         return Decision(winner, "Auto", "Majority vote", True)

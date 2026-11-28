@@ -1,0 +1,1755 @@
+[
+  {
+    "file": "5034577-hd_1280_720_30fps.mp4",
+    "exercise": "Squat",
+    "mode": "manual",
+    "raw": {
+      "Jumping Jack": 136,
+      "Squat": 325,
+      "Push-up": 34
+    },
+    "active": {
+      "Squat": 495
+    },
+    "pose": {
+      "tracked": 495,
+      "world_shoulders_hips": 495,
+      "face: Disabled": 495,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Standing": 422,
+      "Descending": 60,
+      "Attempt depth": 8,
+      "Returning": 5
+    },
+    "warnings": {},
+    "rules": {
+      "satisfied": {},
+      "failed": {},
+      "unavailable": {
+        "squat_thigh_deg": 1,
+        "squat_standing_deg": 1,
+        "squat_upright": 1,
+        "squat_heel_travel_torsos": 1,
+        "cycle_coverage": 1
+      }
+    }
+  },
+  {
+    "file": "5034577-hd_1280_720_30fps.mp4",
+    "exercise": "Squat",
+    "mode": "automatic",
+    "raw": {
+      "Jumping Jack": 136,
+      "Squat": 325,
+      "Push-up": 34
+    },
+    "active": {
+      "Unknown": 170,
+      "Squat": 325
+    },
+    "pose": {
+      "tracked": 495,
+      "world_shoulders_hips": 495,
+      "face: Disabled": 495,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 83,
+      "Standing": 339,
+      "Descending": 60,
+      "Attempt depth": 8,
+      "Returning": 5
+    },
+    "warnings": {
+      "Recognition gap": 170,
+      "Low score": 154,
+      "Gathering votes": 10,
+      "Need horizontal torso": 6
+    },
+    "rules": {
+      "satisfied": {},
+      "failed": {},
+      "unavailable": {
+        "squat_thigh_deg": 1,
+        "squat_standing_deg": 1,
+        "squat_upright": 1,
+        "squat_heel_travel_torsos": 1,
+        "cycle_coverage": 1
+      }
+    }
+  },
+  {
+    "file": "subject_001_squat_bad_side.mp4",
+    "exercise": "Squat",
+    "mode": "manual",
+    "raw": {
+      "Missing": 210,
+      "Squat": 108,
+      "Push-up": 104,
+      "Russian Twist": 37,
+      "Pull-up": 22,
+      "Jumping Jack": 4
+    },
+    "active": {
+      "Squat": 485
+    },
+    "pose": {
+      "tracked": 382,
+      "world_shoulders_hips": 382,
+      "face: Disabled": 485,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 59,
+      "Standing": 165,
+      "Attempt depth": 144,
+      "Returning": 101,
+      "Descending": 16
+    },
+    "warnings": {
+      "Tracking lost": 103,
+      "Required joints unreliable": 159,
+      "Use a side view": 5
+    },
+    "rules": {
+      "satisfied": {
+        "squat_standing_deg": 7,
+        "squat_thigh_deg": 5
+      },
+      "failed": {
+        "squat_thigh_deg": 2,
+        "squat_upright": 7,
+        "squat_heel_travel_torsos": 5
+      },
+      "unavailable": {
+        "squat_thigh_deg": 7,
+        "squat_standing_deg": 7,
+        "squat_upright": 7,
+        "squat_heel_travel_torsos": 9,
+        "cycle_coverage": 9
+      }
+    }
+  },
+  {
+    "file": "subject_001_squat_bad_side.mp4",
+    "exercise": "Squat",
+    "mode": "automatic",
+    "raw": {
+      "Missing": 210,
+      "Squat": 108,
+      "Push-up": 104,
+      "Russian Twist": 37,
+      "Pull-up": 22,
+      "Jumping Jack": 4
+    },
+    "active": {
+      "Unknown": 360,
+      "Squat": 120,
+      "Russian Twist": 5
+    },
+    "pose": {
+      "tracked": 382,
+      "world_shoulders_hips": 382,
+      "face: Disabled": 485,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 268,
+      "Standing": 88,
+      "Attempt depth": 83,
+      "Returning": 39,
+      "Descending": 7
+    },
+    "warnings": {
+      "Tracking lost": 103,
+      "Recognition gap": 360,
+      "Missing landmarks": 210,
+      "Gathering votes": 22,
+      "Need horizontal torso": 63,
+      "Low score": 59,
+      "Required joints unreliable": 4,
+      "Keep hands together": 1,
+      "Split vote": 6
+    },
+    "rules": {
+      "satisfied": {
+        "squat_standing_deg": 2
+      },
+      "failed": {
+        "squat_upright": 2,
+        "squat_heel_travel_torsos": 1
+      },
+      "unavailable": {
+        "squat_thigh_deg": 3,
+        "squat_standing_deg": 1,
+        "squat_upright": 1,
+        "squat_heel_travel_torsos": 2,
+        "cycle_coverage": 2
+      }
+    }
+  },
+  {
+    "file": "subject_001_squat_good_side.mp4",
+    "exercise": "Squat",
+    "mode": "manual",
+    "raw": {
+      "Russian Twist": 31,
+      "Push-up": 136,
+      "Missing": 233,
+      "Pull-up": 29,
+      "Squat": 48,
+      "Jumping Jack": 2
+    },
+    "active": {
+      "Squat": 479
+    },
+    "pose": {
+      "tracked": 343,
+      "world_shoulders_hips": 343,
+      "face: Disabled": 479,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 64,
+      "Standing": 74,
+      "Attempt depth": 171,
+      "Returning": 164,
+      "Descending": 6
+    },
+    "warnings": {
+      "Use a side view": 14,
+      "Tracking lost": 136,
+      "Required joints unreliable": 217
+    },
+    "rules": {
+      "satisfied": {
+        "squat_standing_deg": 3,
+        "squat_upright": 2
+      },
+      "failed": {
+        "squat_upright": 1
+      },
+      "unavailable": {
+        "squat_thigh_deg": 6,
+        "squat_standing_deg": 3,
+        "squat_upright": 3,
+        "squat_heel_travel_torsos": 6,
+        "cycle_coverage": 6
+      }
+    }
+  },
+  {
+    "file": "subject_001_squat_good_side.mp4",
+    "exercise": "Squat",
+    "mode": "automatic",
+    "raw": {
+      "Russian Twist": 31,
+      "Push-up": 136,
+      "Missing": 233,
+      "Pull-up": 29,
+      "Squat": 48,
+      "Jumping Jack": 2
+    },
+    "active": {
+      "Unknown": 403,
+      "Push-up": 32,
+      "Squat": 40,
+      "Russian Twist": 4
+    },
+    "pose": {
+      "tracked": 343,
+      "world_shoulders_hips": 343,
+      "face: Disabled": 479,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 369,
+      "Standing": 41,
+      "Attempt depth": 32,
+      "Descending": 2,
+      "Extended": 9,
+      "Bent": 26
+    },
+    "warnings": {
+      "Recognition gap": 403,
+      "Gathering votes": 25,
+      "Need horizontal torso": 69,
+      "Tracking lost": 136,
+      "Missing landmarks": 233,
+      "Low score": 62,
+      "Split vote": 14,
+      "Confirming exercise": 4,
+      "Use a front view": 4,
+      "Use a side view": 1
+    },
+    "rules": {
+      "satisfied": {},
+      "failed": {},
+      "unavailable": {}
+    }
+  },
+  {
+    "file": "subject_002_squat_bad_side.mp4",
+    "exercise": "Squat",
+    "mode": "manual",
+    "raw": {
+      "Missing": 192,
+      "Squat": 106,
+      "Russian Twist": 62,
+      "Push-up": 91,
+      "Pull-up": 13,
+      "Jumping Jack": 15
+    },
+    "active": {
+      "Squat": 479
+    },
+    "pose": {
+      "tracked": 441,
+      "world_shoulders_hips": 441,
+      "face: Disabled": 479,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 159,
+      "Standing": 170,
+      "Attempt depth": 80,
+      "Returning": 62,
+      "Descending": 8
+    },
+    "warnings": {
+      "Required joints unreliable": 182,
+      "Tracking lost": 38
+    },
+    "rules": {
+      "satisfied": {
+        "squat_standing_deg": 1,
+        "squat_upright": 1
+      },
+      "failed": {
+        "squat_heel_travel_torsos": 2
+      },
+      "unavailable": {
+        "squat_thigh_deg": 3,
+        "squat_standing_deg": 2,
+        "squat_upright": 2,
+        "squat_heel_travel_torsos": 1,
+        "cycle_coverage": 1
+      }
+    }
+  },
+  {
+    "file": "subject_002_squat_bad_side.mp4",
+    "exercise": "Squat",
+    "mode": "automatic",
+    "raw": {
+      "Missing": 192,
+      "Squat": 106,
+      "Russian Twist": 62,
+      "Push-up": 91,
+      "Pull-up": 13,
+      "Jumping Jack": 15
+    },
+    "active": {
+      "Unknown": 317,
+      "Squat": 119,
+      "Russian Twist": 33,
+      "Jumping Jack": 10
+    },
+    "pose": {
+      "tracked": 441,
+      "world_shoulders_hips": 441,
+      "face: Disabled": 479,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 315,
+      "Standing": 92,
+      "Attempt depth": 47,
+      "Returning": 12,
+      "Descending": 13
+    },
+    "warnings": {
+      "Recognition gap": 317,
+      "Missing landmarks": 192,
+      "Tracking lost": 38,
+      "Low score": 56,
+      "Gathering votes": 9,
+      "Need horizontal torso": 46,
+      "Split vote": 14,
+      "Use a front view": 16,
+      "Required joints unreliable": 23,
+      "Confirming exercise": 4
+    },
+    "rules": {
+      "satisfied": {},
+      "failed": {},
+      "unavailable": {}
+    }
+  },
+  {
+    "file": "subject_002_squat_good_side.mp4",
+    "exercise": "Squat",
+    "mode": "manual",
+    "raw": {
+      "Squat": 265,
+      "Russian Twist": 67,
+      "Push-up": 74,
+      "Pull-up": 58,
+      "Jumping Jack": 1,
+      "Missing": 2
+    },
+    "active": {
+      "Squat": 467
+    },
+    "pose": {
+      "tracked": 465,
+      "world_shoulders_hips": 465,
+      "face: Disabled": 467,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Standing": 114,
+      "Descending": 39,
+      "Attempt depth": 117,
+      "Returning": 197
+    },
+    "warnings": {
+      "Tracking lost": 2,
+      "Required joints unreliable": 2
+    },
+    "rules": {
+      "satisfied": {
+        "squat_thigh_deg": 3,
+        "squat_standing_deg": 3,
+        "squat_upright": 3
+      },
+      "failed": {
+        "squat_thigh_deg": 2,
+        "squat_heel_travel_torsos": 4
+      },
+      "unavailable": {
+        "squat_thigh_deg": 2,
+        "squat_standing_deg": 4,
+        "squat_upright": 4,
+        "squat_heel_travel_torsos": 3,
+        "cycle_coverage": 3
+      }
+    }
+  },
+  {
+    "file": "subject_002_squat_good_side.mp4",
+    "exercise": "Squat",
+    "mode": "automatic",
+    "raw": {
+      "Squat": 265,
+      "Russian Twist": 67,
+      "Push-up": 74,
+      "Pull-up": 58,
+      "Jumping Jack": 1,
+      "Missing": 2
+    },
+    "active": {
+      "Unknown": 76,
+      "Squat": 391
+    },
+    "pose": {
+      "tracked": 465,
+      "world_shoulders_hips": 465,
+      "face: Disabled": 467,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 14,
+      "Standing": 113,
+      "Descending": 37,
+      "Attempt depth": 114,
+      "Returning": 189
+    },
+    "warnings": {
+      "Recognition gap": 76,
+      "Gathering votes": 5,
+      "Low score": 54,
+      "Need horizontal torso": 5,
+      "Split vote": 10,
+      "Tracking lost": 2,
+      "Missing landmarks": 2
+    },
+    "rules": {
+      "satisfied": {
+        "squat_thigh_deg": 2,
+        "squat_standing_deg": 2,
+        "squat_upright": 2
+      },
+      "failed": {
+        "squat_heel_travel_torsos": 2
+      },
+      "unavailable": {
+        "squat_thigh_deg": 3,
+        "squat_standing_deg": 3,
+        "squat_upright": 3,
+        "squat_heel_travel_torsos": 3,
+        "cycle_coverage": 3
+      }
+    }
+  },
+  {
+    "file": "4804794-hd_1280_720_25fps.mp4",
+    "exercise": "Push-up",
+    "mode": "manual",
+    "raw": {
+      "Missing": 291
+    },
+    "active": {
+      "Push-up": 291
+    },
+    "pose": {
+      "tracked": 291,
+      "world_shoulders_hips": 291,
+      "face: Disabled": 291,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Extended": 175,
+      "Lowering": 2,
+      "Bent": 55,
+      "Find start": 59
+    },
+    "warnings": {
+      "Required joints unreliable": 107
+    },
+    "rules": {
+      "satisfied": {},
+      "failed": {},
+      "unavailable": {}
+    }
+  },
+  {
+    "file": "4804794-hd_1280_720_25fps.mp4",
+    "exercise": "Push-up",
+    "mode": "automatic",
+    "raw": {
+      "Missing": 291
+    },
+    "active": {
+      "Unknown": 291
+    },
+    "pose": {
+      "tracked": 291,
+      "world_shoulders_hips": 291,
+      "face: Disabled": 291,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 291
+    },
+    "warnings": {
+      "Recognition gap": 291,
+      "Missing landmarks": 291
+    },
+    "rules": {
+      "satisfied": {},
+      "failed": {},
+      "unavailable": {}
+    }
+  },
+  {
+    "file": "subject_001_push_up_bad_side.mp4",
+    "exercise": "Push-up",
+    "mode": "manual",
+    "raw": {
+      "Push-up": 378
+    },
+    "active": {
+      "Push-up": 378
+    },
+    "pose": {
+      "tracked": 378,
+      "world_shoulders_hips": 378,
+      "face: Disabled": 378,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Extended": 211,
+      "Lowering": 17,
+      "Bent": 119,
+      "Returning": 31
+    },
+    "warnings": {},
+    "rules": {
+      "satisfied": {
+        "push_extension_deg": 18,
+        "push_alignment_deg": 18,
+        "push_knee_clearance_torsos": 12,
+        "push_plank_knee_deg": 4,
+        "push_flex_deg": 5
+      },
+      "failed": {
+        "push_flex_deg": 4,
+        "push_plank_knee_deg": 14,
+        "push_knee_clearance_torsos": 6
+      },
+      "unavailable": {
+        "push_flex_deg": 9
+      }
+    }
+  },
+  {
+    "file": "subject_001_push_up_bad_side.mp4",
+    "exercise": "Push-up",
+    "mode": "automatic",
+    "raw": {
+      "Push-up": 378
+    },
+    "active": {
+      "Unknown": 2,
+      "Push-up": 376
+    },
+    "pose": {
+      "tracked": 378,
+      "world_shoulders_hips": 378,
+      "face: Disabled": 378,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 2,
+      "Extended": 209,
+      "Lowering": 17,
+      "Bent": 119,
+      "Returning": 31
+    },
+    "warnings": {
+      "Recognition gap": 2,
+      "Gathering votes": 2
+    },
+    "rules": {
+      "satisfied": {
+        "push_extension_deg": 18,
+        "push_alignment_deg": 18,
+        "push_knee_clearance_torsos": 12,
+        "push_plank_knee_deg": 4,
+        "push_flex_deg": 5
+      },
+      "failed": {
+        "push_flex_deg": 4,
+        "push_plank_knee_deg": 14,
+        "push_knee_clearance_torsos": 6
+      },
+      "unavailable": {
+        "push_flex_deg": 9
+      }
+    }
+  },
+  {
+    "file": "subject_001_push_up_good_side.mp4",
+    "exercise": "Push-up",
+    "mode": "manual",
+    "raw": {
+      "Push-up": 424,
+      "Squat": 4,
+      "Pull-up": 1,
+      "Jumping Jack": 1,
+      "Russian Twist": 2,
+      "Missing": 2
+    },
+    "active": {
+      "Push-up": 434
+    },
+    "pose": {
+      "tracked": 432,
+      "world_shoulders_hips": 432,
+      "face: Disabled": 434,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 63,
+      "Extended": 187,
+      "Lowering": 18,
+      "Bent": 137,
+      "Returning": 29
+    },
+    "warnings": {
+      "Required joints unreliable": 47,
+      "Need horizontal torso": 5,
+      "Tracking lost": 2
+    },
+    "rules": {
+      "satisfied": {
+        "push_flex_deg": 1,
+        "push_extension_deg": 9,
+        "push_alignment_deg": 9,
+        "push_plank_knee_deg": 9,
+        "push_knee_clearance_torsos": 9
+      },
+      "failed": {
+        "push_flex_deg": 6
+      },
+      "unavailable": {
+        "push_flex_deg": 2
+      }
+    }
+  },
+  {
+    "file": "subject_001_push_up_good_side.mp4",
+    "exercise": "Push-up",
+    "mode": "automatic",
+    "raw": {
+      "Push-up": 424,
+      "Squat": 4,
+      "Pull-up": 1,
+      "Jumping Jack": 1,
+      "Russian Twist": 2,
+      "Missing": 2
+    },
+    "active": {
+      "Unknown": 9,
+      "Push-up": 425
+    },
+    "pose": {
+      "tracked": 432,
+      "world_shoulders_hips": 432,
+      "face: Disabled": 434,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 63,
+      "Extended": 187,
+      "Lowering": 18,
+      "Bent": 137,
+      "Returning": 29
+    },
+    "warnings": {
+      "Recognition gap": 9,
+      "Gathering votes": 2,
+      "Required joints unreliable": 45,
+      "Need horizontal torso": 2,
+      "Low score": 3,
+      "Tracking lost": 2,
+      "Missing landmarks": 2
+    },
+    "rules": {
+      "satisfied": {
+        "push_flex_deg": 1,
+        "push_extension_deg": 9,
+        "push_alignment_deg": 9,
+        "push_plank_knee_deg": 9,
+        "push_knee_clearance_torsos": 9
+      },
+      "failed": {
+        "push_flex_deg": 6
+      },
+      "unavailable": {
+        "push_flex_deg": 2
+      }
+    }
+  },
+  {
+    "file": "subject_002_push_up_bad_side.mp4",
+    "exercise": "Push-up",
+    "mode": "manual",
+    "raw": {
+      "Push-up": 476
+    },
+    "active": {
+      "Push-up": 476
+    },
+    "pose": {
+      "tracked": 476,
+      "world_shoulders_hips": 476,
+      "face: Disabled": 476,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 4,
+      "Extended": 188,
+      "Lowering": 21,
+      "Bent": 242,
+      "Returning": 21
+    },
+    "warnings": {},
+    "rules": {
+      "satisfied": {
+        "push_flex_deg": 13,
+        "push_extension_deg": 13,
+        "push_plank_knee_deg": 13,
+        "push_knee_clearance_torsos": 13,
+        "push_alignment_deg": 9
+      },
+      "failed": {
+        "push_alignment_deg": 4
+      },
+      "unavailable": {}
+    }
+  },
+  {
+    "file": "subject_002_push_up_bad_side.mp4",
+    "exercise": "Push-up",
+    "mode": "automatic",
+    "raw": {
+      "Push-up": 476
+    },
+    "active": {
+      "Unknown": 2,
+      "Push-up": 474
+    },
+    "pose": {
+      "tracked": 476,
+      "world_shoulders_hips": 476,
+      "face: Disabled": 476,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 4,
+      "Extended": 188,
+      "Lowering": 21,
+      "Bent": 242,
+      "Returning": 21
+    },
+    "warnings": {
+      "Recognition gap": 2,
+      "Gathering votes": 2
+    },
+    "rules": {
+      "satisfied": {
+        "push_flex_deg": 13,
+        "push_extension_deg": 13,
+        "push_plank_knee_deg": 13,
+        "push_knee_clearance_torsos": 13,
+        "push_alignment_deg": 9
+      },
+      "failed": {
+        "push_alignment_deg": 4
+      },
+      "unavailable": {}
+    }
+  },
+  {
+    "file": "subject_002_push_up_good_side.mp4",
+    "exercise": "Push-up",
+    "mode": "manual",
+    "raw": {
+      "Push-up": 468
+    },
+    "active": {
+      "Push-up": 468
+    },
+    "pose": {
+      "tracked": 468,
+      "world_shoulders_hips": 468,
+      "face: Disabled": 468,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Extended": 150,
+      "Lowering": 16,
+      "Bent": 281,
+      "Returning": 21
+    },
+    "warnings": {},
+    "rules": {
+      "satisfied": {
+        "push_flex_deg": 12,
+        "push_extension_deg": 12,
+        "push_alignment_deg": 12,
+        "push_plank_knee_deg": 12,
+        "push_knee_clearance_torsos": 12
+      },
+      "failed": {},
+      "unavailable": {}
+    }
+  },
+  {
+    "file": "subject_002_push_up_good_side.mp4",
+    "exercise": "Push-up",
+    "mode": "automatic",
+    "raw": {
+      "Push-up": 468
+    },
+    "active": {
+      "Unknown": 2,
+      "Push-up": 466
+    },
+    "pose": {
+      "tracked": 468,
+      "world_shoulders_hips": 468,
+      "face: Disabled": 468,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 2,
+      "Extended": 148,
+      "Lowering": 16,
+      "Bent": 281,
+      "Returning": 21
+    },
+    "warnings": {
+      "Recognition gap": 2,
+      "Gathering votes": 2
+    },
+    "rules": {
+      "satisfied": {
+        "push_flex_deg": 12,
+        "push_extension_deg": 12,
+        "push_alignment_deg": 12,
+        "push_plank_knee_deg": 12,
+        "push_knee_clearance_torsos": 12
+      },
+      "failed": {},
+      "unavailable": {}
+    }
+  },
+  {
+    "file": "13475123_1280_720_60fps.mp4",
+    "exercise": "Pull-up",
+    "mode": "manual",
+    "raw": {
+      "Pull-up": 676,
+      "Jumping Jack": 44,
+      "Push-up": 17,
+      "Squat": 100,
+      "Missing": 261
+    },
+    "active": {
+      "Pull-up": 1098
+    },
+    "pose": {
+      "tracked": 1096,
+      "world_shoulders_hips": 1096,
+      "face: No detection": 326,
+      "face_enabled": 1098,
+      "chin_available": 642,
+      "face: Associated": 642,
+      "face: Association rejected": 128,
+      "face: No pose": 2
+    },
+    "twist": {},
+    "phase": {
+      "Hanging": 353,
+      "Pulling": 120,
+      "Upper": 175,
+      "Returning": 75,
+      "Find start": 375
+    },
+    "warnings": {
+      "Use a side view": 301,
+      "Tracking lost": 2,
+      "Required joints unreliable": 8,
+      "Need visible overhead grip": 113
+    },
+    "rules": {
+      "satisfied": {},
+      "failed": {},
+      "unavailable": {
+        "pull_extension_deg": 3,
+        "chin_over_bar": 3,
+        "chin_in_hang": 3,
+        "pull_max_swing_torsos": 3,
+        "cycle_coverage": 3
+      }
+    }
+  },
+  {
+    "file": "13475123_1280_720_60fps.mp4",
+    "exercise": "Pull-up",
+    "mode": "automatic",
+    "raw": {
+      "Pull-up": 676,
+      "Jumping Jack": 44,
+      "Push-up": 17,
+      "Squat": 100,
+      "Missing": 261
+    },
+    "active": {
+      "Unknown": 317,
+      "Pull-up": 775,
+      "Squat": 3,
+      "Jumping Jack": 3
+    },
+    "pose": {
+      "tracked": 1096,
+      "world_shoulders_hips": 1096,
+      "face: No detection": 326,
+      "face_enabled": 1098,
+      "chin_available": 642,
+      "face: Associated": 642,
+      "face: Association rejected": 128,
+      "face: No pose": 2
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 395,
+      "Hanging": 378,
+      "Pulling": 67,
+      "Upper": 247,
+      "Returning": 11
+    },
+    "warnings": {
+      "Recognition gap": 317,
+      "Gathering votes": 2,
+      "Use a side view": 211,
+      "Missing landmarks": 261,
+      "Split vote": 40,
+      "Low score": 8,
+      "Small score margin": 1,
+      "Confirming exercise": 3,
+      "Tracking lost": 2,
+      "Need horizontal torso": 5,
+      "Need visible overhead grip": 8,
+      "Required joints unreliable": 3
+    },
+    "rules": {
+      "satisfied": {},
+      "failed": {},
+      "unavailable": {
+        "pull_extension_deg": 2,
+        "chin_over_bar": 2,
+        "chin_in_hang": 2,
+        "pull_max_swing_torsos": 2,
+        "cycle_coverage": 2
+      }
+    }
+  },
+  {
+    "file": "14293451-hd_1280_720_30fps.mp4",
+    "exercise": "Pull-up",
+    "mode": "manual",
+    "raw": {
+      "Missing": 3,
+      "Pull-up": 493,
+      "Jumping Jack": 59,
+      "Squat": 28,
+      "Russian Twist": 11,
+      "Push-up": 24
+    },
+    "active": {
+      "Pull-up": 618
+    },
+    "pose": {
+      "tracked": 618,
+      "world_shoulders_hips": 618,
+      "face: Associated": 551,
+      "face_enabled": 618,
+      "chin_available": 551,
+      "face: Association rejected": 6,
+      "face: No detection": 61
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 106,
+      "Hanging": 375,
+      "Pulling": 12,
+      "Upper": 118,
+      "Returning": 7
+    },
+    "warnings": {
+      "Required joints unreliable": 3,
+      "Need visible overhead grip": 49,
+      "Use a side view": 9
+    },
+    "rules": {
+      "satisfied": {},
+      "failed": {},
+      "unavailable": {
+        "pull_extension_deg": 1,
+        "chin_over_bar": 1,
+        "chin_in_hang": 1,
+        "pull_max_swing_torsos": 1,
+        "cycle_coverage": 1
+      }
+    }
+  },
+  {
+    "file": "14293451-hd_1280_720_30fps.mp4",
+    "exercise": "Pull-up",
+    "mode": "automatic",
+    "raw": {
+      "Missing": 3,
+      "Pull-up": 493,
+      "Jumping Jack": 59,
+      "Squat": 28,
+      "Russian Twist": 11,
+      "Push-up": 24
+    },
+    "active": {
+      "Unknown": 74,
+      "Pull-up": 544
+    },
+    "pose": {
+      "tracked": 618,
+      "world_shoulders_hips": 618,
+      "face: Associated": 551,
+      "face_enabled": 618,
+      "chin_available": 551,
+      "face: Association rejected": 6,
+      "face: No detection": 61
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 130,
+      "Hanging": 351,
+      "Pulling": 12,
+      "Upper": 118,
+      "Returning": 7
+    },
+    "warnings": {
+      "Recognition gap": 74,
+      "Missing landmarks": 3,
+      "Gathering votes": 2,
+      "Need visible overhead grip": 46,
+      "Use a side view": 9,
+      "Split vote": 33,
+      "Low score": 23,
+      "Need horizontal torso": 13
+    },
+    "rules": {
+      "satisfied": {},
+      "failed": {},
+      "unavailable": {
+        "pull_extension_deg": 1,
+        "chin_over_bar": 1,
+        "chin_in_hang": 1,
+        "pull_max_swing_torsos": 1,
+        "cycle_coverage": 1
+      }
+    }
+  },
+  {
+    "file": "17049474_720_1280_30fps.mp4",
+    "exercise": "Pull-up",
+    "mode": "manual",
+    "raw": {
+      "Jumping Jack": 11,
+      "Pull-up": 479,
+      "Squat": 109,
+      "Push-up": 3
+    },
+    "active": {
+      "Pull-up": 602
+    },
+    "pose": {
+      "tracked": 602,
+      "world_shoulders_hips": 602,
+      "face: No detection": 592,
+      "face_enabled": 602,
+      "chin_available": 5,
+      "face: Association rejected": 5,
+      "face: Associated": 5
+    },
+    "twist": {},
+    "phase": {
+      "Hanging": 219,
+      "Pulling": 24,
+      "Upper": 303,
+      "Returning": 56
+    },
+    "warnings": {
+      "Need visible overhead grip": 33
+    },
+    "rules": {
+      "satisfied": {
+        "pull_extension_deg": 1
+      },
+      "failed": {},
+      "unavailable": {
+        "pull_extension_deg": 4,
+        "chin_over_bar": 5,
+        "chin_in_hang": 5,
+        "pull_max_swing_torsos": 5,
+        "cycle_coverage": 5
+      }
+    }
+  },
+  {
+    "file": "17049474_720_1280_30fps.mp4",
+    "exercise": "Pull-up",
+    "mode": "automatic",
+    "raw": {
+      "Jumping Jack": 11,
+      "Pull-up": 479,
+      "Squat": 109,
+      "Push-up": 3
+    },
+    "active": {
+      "Unknown": 131,
+      "Jumping Jack": 26,
+      "Pull-up": 445
+    },
+    "pose": {
+      "tracked": 602,
+      "world_shoulders_hips": 602,
+      "face: No detection": 592,
+      "face_enabled": 602,
+      "chin_available": 5,
+      "face: Association rejected": 5,
+      "face: Associated": 5
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 161,
+      "Hanging": 200,
+      "Pulling": 21,
+      "Upper": 200,
+      "Returning": 20
+    },
+    "warnings": {
+      "Recognition gap": 131,
+      "Low score": 121,
+      "Gathering votes": 6,
+      "Use a front view": 21,
+      "Split vote": 4,
+      "Need visible overhead grip": 22
+    },
+    "rules": {
+      "satisfied": {
+        "pull_extension_deg": 1
+      },
+      "failed": {},
+      "unavailable": {
+        "pull_extension_deg": 1,
+        "chin_over_bar": 2,
+        "chin_in_hang": 2,
+        "pull_max_swing_torsos": 2,
+        "cycle_coverage": 2
+      }
+    }
+  },
+  {
+    "file": "5025960-hd_720_1280_25fps.mp4",
+    "exercise": "Jumping Jack",
+    "mode": "manual",
+    "raw": {
+      "Jumping Jack": 279,
+      "Push-up": 263,
+      "Pull-up": 12,
+      "Squat": 22
+    },
+    "active": {
+      "Jumping Jack": 576
+    },
+    "pose": {
+      "tracked": 576,
+      "world_shoulders_hips": 576,
+      "face: Disabled": 576,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 35,
+      "Closed": 81,
+      "Opening": 105,
+      "Open": 283,
+      "Closing": 72
+    },
+    "warnings": {
+      "Use a front view": 127,
+      "Required joints unreliable": 12
+    },
+    "rules": {
+      "satisfied": {
+        "jack_overhead": 8,
+        "jack_open_hip_widths": 10,
+        "jack_together_at_peak": 8,
+        "jack_closed_hip_widths": 10,
+        "jack_mismatch_fraction": 5
+      },
+      "failed": {},
+      "unavailable": {
+        "jack_mismatch_fraction": 5,
+        "cycle_coverage": 5,
+        "jack_overhead": 2,
+        "jack_together_at_peak": 2
+      }
+    }
+  },
+  {
+    "file": "5025960-hd_720_1280_25fps.mp4",
+    "exercise": "Jumping Jack",
+    "mode": "automatic",
+    "raw": {
+      "Jumping Jack": 279,
+      "Push-up": 263,
+      "Pull-up": 12,
+      "Squat": 22
+    },
+    "active": {
+      "Unknown": 53,
+      "Jumping Jack": 523
+    },
+    "pose": {
+      "tracked": 576,
+      "world_shoulders_hips": 576,
+      "face: Disabled": 576,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 46,
+      "Closed": 94,
+      "Opening": 94,
+      "Open": 278,
+      "Closing": 64
+    },
+    "warnings": {
+      "Recognition gap": 53,
+      "Low score": 26,
+      "Gathering votes": 2,
+      "Need horizontal torso": 25,
+      "Use a front view": 105,
+      "Required joints unreliable": 11
+    },
+    "rules": {
+      "satisfied": {
+        "jack_overhead": 7,
+        "jack_open_hip_widths": 9,
+        "jack_together_at_peak": 7,
+        "jack_closed_hip_widths": 9,
+        "jack_mismatch_fraction": 5
+      },
+      "failed": {},
+      "unavailable": {
+        "jack_mismatch_fraction": 4,
+        "cycle_coverage": 4,
+        "jack_overhead": 2,
+        "jack_together_at_peak": 2
+      }
+    }
+  },
+  {
+    "file": "10315299-hd_1280_720_30fps.mp4",
+    "exercise": "Russian Twist",
+    "mode": "manual",
+    "raw": {
+      "Russian Twist": 463,
+      "Push-up": 12,
+      "Missing": 89
+    },
+    "active": {
+      "Russian Twist": 564
+    },
+    "pose": {
+      "tracked": 564,
+      "world_shoulders_hips": 564,
+      "face: Disabled": 564,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 564
+    },
+    "warnings": {
+      "Keep hands together": 152,
+      "Use a front view": 71,
+      "Required joints unreliable": 300
+    },
+    "rules": {
+      "satisfied": {},
+      "failed": {},
+      "unavailable": {}
+    }
+  },
+  {
+    "file": "10315299-hd_1280_720_30fps.mp4",
+    "exercise": "Russian Twist",
+    "mode": "automatic",
+    "raw": {
+      "Russian Twist": 463,
+      "Push-up": 12,
+      "Missing": 89
+    },
+    "active": {
+      "Unknown": 100,
+      "Russian Twist": 464
+    },
+    "pose": {
+      "tracked": 564,
+      "world_shoulders_hips": 564,
+      "face: Disabled": 564,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 564
+    },
+    "warnings": {
+      "Recognition gap": 100,
+      "Low score": 5,
+      "Need horizontal torso": 4,
+      "Gathering votes": 2,
+      "Keep hands together": 141,
+      "Use a front view": 71,
+      "Required joints unreliable": 211,
+      "Missing landmarks": 89
+    },
+    "rules": {
+      "satisfied": {},
+      "failed": {},
+      "unavailable": {}
+    }
+  },
+  {
+    "file": "6455345-hd_720_1280_24fps.mp4",
+    "exercise": "Russian Twist",
+    "mode": "manual",
+    "raw": {
+      "Russian Twist": 164,
+      "Pull-up": 60,
+      "Push-up": 13,
+      "Squat": 3
+    },
+    "active": {
+      "Russian Twist": 240
+    },
+    "pose": {
+      "tracked": 240,
+      "world_shoulders_hips": 240,
+      "face: Disabled": 240,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {
+      "calls": 124,
+      "neutral_set": 118,
+      "seated_support_available": 0,
+      "seated_support_missing": 124,
+      "twist_start_lean_deg_available": 2,
+      "twist_start_lean_deg_missing": 0,
+      "twist_center_rotation_deg_available": 2,
+      "twist_center_rotation_deg_missing": 2,
+      "twist_right_rotation_deg_available": 21,
+      "twist_right_rotation_deg_missing": 0
+    },
+    "phase": {
+      "Find start": 32,
+      "Center": 21,
+      "First side": 187
+    },
+    "warnings": {
+      "Keep hands together": 100
+    },
+    "rules": {
+      "satisfied": {},
+      "failed": {},
+      "unavailable": {}
+    }
+  },
+  {
+    "file": "6455345-hd_720_1280_24fps.mp4",
+    "exercise": "Russian Twist",
+    "mode": "automatic",
+    "raw": {
+      "Russian Twist": 164,
+      "Pull-up": 60,
+      "Push-up": 13,
+      "Squat": 3
+    },
+    "active": {
+      "Unknown": 6,
+      "Russian Twist": 234
+    },
+    "pose": {
+      "tracked": 240,
+      "world_shoulders_hips": 240,
+      "face: Disabled": 240,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {
+      "calls": 124,
+      "neutral_set": 118,
+      "seated_support_available": 0,
+      "seated_support_missing": 124,
+      "twist_start_lean_deg_available": 2,
+      "twist_start_lean_deg_missing": 0,
+      "twist_center_rotation_deg_available": 2,
+      "twist_center_rotation_deg_missing": 2,
+      "twist_right_rotation_deg_available": 21,
+      "twist_right_rotation_deg_missing": 0
+    },
+    "phase": {
+      "Find start": 32,
+      "Center": 21,
+      "First side": 187
+    },
+    "warnings": {
+      "Recognition gap": 6,
+      "Gathering votes": 2,
+      "Low score": 4,
+      "Keep hands together": 95
+    },
+    "rules": {
+      "satisfied": {},
+      "failed": {},
+      "unavailable": {}
+    }
+  },
+  {
+    "file": "6892537-hd_1280_720_25fps.mp4",
+    "exercise": "Russian Twist",
+    "mode": "manual",
+    "raw": {
+      "Squat": 65,
+      "Russian Twist": 212,
+      "Push-up": 2,
+      "Pull-up": 5
+    },
+    "active": {
+      "Russian Twist": 284
+    },
+    "pose": {
+      "tracked": 284,
+      "world_shoulders_hips": 284,
+      "face: Disabled": 284,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 284
+    },
+    "warnings": {
+      "Use a front view": 114,
+      "Keep hands together": 57,
+      "Required joints unreliable": 111
+    },
+    "rules": {
+      "satisfied": {},
+      "failed": {},
+      "unavailable": {}
+    }
+  },
+  {
+    "file": "6892537-hd_1280_720_25fps.mp4",
+    "exercise": "Russian Twist",
+    "mode": "automatic",
+    "raw": {
+      "Squat": 65,
+      "Russian Twist": 212,
+      "Push-up": 2,
+      "Pull-up": 5
+    },
+    "active": {
+      "Unknown": 27,
+      "Squat": 57,
+      "Russian Twist": 200
+    },
+    "pose": {
+      "tracked": 284,
+      "world_shoulders_hips": 284,
+      "face: Disabled": 284,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {},
+    "phase": {
+      "Find start": 284
+    },
+    "warnings": {
+      "Recognition gap": 27,
+      "Gathering votes": 2,
+      "Confirming exercise": 14,
+      "Keep hands together": 45,
+      "Use a front view": 60,
+      "Required joints unreliable": 80,
+      "Split vote": 8,
+      "Small score margin": 1,
+      "Low score": 16
+    },
+    "rules": {
+      "satisfied": {},
+      "failed": {},
+      "unavailable": {}
+    }
+  },
+  {
+    "file": "DOD_107871763-1024x576-1769k.mp4",
+    "exercise": "Russian Twist",
+    "mode": "manual",
+    "raw": {
+      "Missing": 1146,
+      "Squat": 72,
+      "Jumping Jack": 17,
+      "Russian Twist": 554,
+      "Push-up": 9,
+      "Pull-up": 1
+    },
+    "active": {
+      "Russian Twist": 1799
+    },
+    "pose": {
+      "tracked": 1456,
+      "world_shoulders_hips": 1456,
+      "face: Disabled": 1799,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {
+      "calls": 85,
+      "neutral_set": 85,
+      "seated_support_available": 38,
+      "seated_support_missing": 47,
+      "twist_start_lean_deg_available": 4,
+      "twist_start_lean_deg_missing": 0,
+      "twist_center_rotation_deg_available": 6,
+      "twist_center_rotation_deg_missing": 0,
+      "twist_right_rotation_deg_available": 42,
+      "twist_right_rotation_deg_missing": 0,
+      "twist_left_rotation_deg_available": 28,
+      "twist_left_rotation_deg_missing": 0
+    },
+    "phase": {
+      "Find start": 1575,
+      "Center": 13,
+      "First side": 96,
+      "Opposite side": 115
+    },
+    "warnings": {
+      "Tracking lost": 343,
+      "Required joints unreliable": 1231,
+      "Keep hands together": 374
+    },
+    "rules": {
+      "satisfied": {
+        "twist_center_hip_widths": 2,
+        "twist_left_rotation_deg": 2,
+        "twist_center_rotation_deg": 2,
+        "twist_start_lean_deg": 1,
+        "twist_right_rotation_deg": 1
+      },
+      "failed": {
+        "twist_start_lean_deg": 1
+      },
+      "unavailable": {
+        "twist_right_reach": 2,
+        "twist_left_reach": 2,
+        "twist_right_rotation_deg": 1,
+        "seated_support": 2,
+        "twist_hand_gap_hip_widths": 2,
+        "cycle_coverage": 2
+      }
+    }
+  },
+  {
+    "file": "DOD_107871763-1024x576-1769k.mp4",
+    "exercise": "Russian Twist",
+    "mode": "automatic",
+    "raw": {
+      "Missing": 1146,
+      "Squat": 72,
+      "Jumping Jack": 17,
+      "Russian Twist": 554,
+      "Push-up": 9,
+      "Pull-up": 1
+    },
+    "active": {
+      "Unknown": 1219,
+      "Jumping Jack": 35,
+      "Russian Twist": 533,
+      "Squat": 12
+    },
+    "pose": {
+      "tracked": 1456,
+      "world_shoulders_hips": 1456,
+      "face: Disabled": 1799,
+      "face_enabled": 0,
+      "chin_available": 0
+    },
+    "twist": {
+      "calls": 84,
+      "neutral_set": 84,
+      "seated_support_available": 37,
+      "seated_support_missing": 47,
+      "twist_start_lean_deg_available": 4,
+      "twist_start_lean_deg_missing": 0,
+      "twist_center_rotation_deg_available": 6,
+      "twist_center_rotation_deg_missing": 0,
+      "twist_right_rotation_deg_available": 41,
+      "twist_right_rotation_deg_missing": 0,
+      "twist_left_rotation_deg_available": 28,
+      "twist_left_rotation_deg_missing": 0
+    },
+    "phase": {
+      "Find start": 1516,
+      "Closed": 60,
+      "Center": 13,
+      "First side": 95,
+      "Opposite side": 115
+    },
+    "warnings": {
+      "Tracking lost": 343,
+      "Recognition gap": 1219,
+      "Missing landmarks": 1146,
+      "Low score": 50,
+      "Gathering votes": 18,
+      "Confirming exercise": 19,
+      "Keep hands together": 181,
+      "Required joints unreliable": 194,
+      "Need horizontal torso": 3,
+      "Split vote": 2
+    },
+    "rules": {
+      "satisfied": {
+        "twist_center_hip_widths": 2,
+        "twist_left_rotation_deg": 2,
+        "twist_center_rotation_deg": 2,
+        "twist_start_lean_deg": 1,
+        "twist_right_rotation_deg": 1
+      },
+      "failed": {
+        "twist_start_lean_deg": 1
+      },
+      "unavailable": {
+        "twist_right_reach": 2,
+        "twist_left_reach": 2,
+        "twist_right_rotation_deg": 1,
+        "seated_support": 2,
+        "twist_hand_gap_hip_widths": 2,
+        "cycle_coverage": 2
+      }
+    }
+  }
+]

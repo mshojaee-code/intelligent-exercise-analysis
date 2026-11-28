@@ -1,6 +1,8 @@
 # intelligent-exercise-analysis
 Real-time AI exercise recognition, repetition counting and form assessment using computer vision
 
+For the university presentation, use the [Ubuntu/PyCharm demo guide and five local clips](docs/university_demo.md). [Measured before/after results and remaining limits](docs/final_evaluation.md)
+
 ## Run the offline application
 
 Provision once on an Ubuntu CPU laptop with Python 3.12 and a desktop session.
