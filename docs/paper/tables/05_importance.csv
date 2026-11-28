@@ -1,0 +1,6 @@
+feature,normalized_mean_decrease_in_impurity
+Shoulder_Angle,0.18693950530245462
+Elbow_Angle,0.14741313124211428
+Hip_Angle,0.20043044618246958
+Knee_Angle,0.1429924333238313
+Ankle_Angle,0.3222244839491302
