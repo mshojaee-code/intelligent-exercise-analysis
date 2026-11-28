@@ -24,7 +24,11 @@ def read(name):
 
 def export(fig, name):
     for fmt in ("png","svg","pdf"):
-        fig.savefig(PAPER/"figures"/(name+"."+fmt), dpi=320, bbox_inches="tight", pad_inches=.15)
+        output = PAPER / "figures" / (name + "." + fmt)
+        fig.savefig(output, dpi=320, bbox_inches="tight", pad_inches=.15)
+        if fmt == "svg":
+            lines = output.read_text(encoding="utf-8").splitlines()
+            output.write_text("\n".join(line.rstrip() for line in lines) + "\n", encoding="utf-8")
     plt.close(fig)
 
 
@@ -67,13 +71,13 @@ def diagrams():
         [("source","pose"),("pose","face"),("pose","rf"),("pose","motion"),("rf","selection"),
          ("selection","count"),("motion","count"),("count","form"),("face","form"),("motion","form"),("form","end")], (10,4.6))
     diagram("08_form_decision","When a completed movement receives a form verdict",{
-        "event":(.19,.85,.32,.16,"No completed return\nContinue tracking; no verdict",GREY),
+        "event":(.19,.85,.32,.16,"No completed return\nContinue tracking without verdict",GREY),
         "cycle":(.68,.85,.48,.16,"Completed return → evaluate cycle evidence\nValid view, phase coverage, endpoints and peaks",BLUE),
         "gate":(.68,.58,.48,.15,"Sufficient cycle coverage and required\nstrict pull-up / twist evidence?",BLUE),
         "missing":(.17,.55,.25,.14,"No\nUNASSESSABLE",GREY),
         "rules":(.68,.36,.46,.13,"Yes → assess essential rules",BLUE),
-        "bad":(.17,.11,.27,.14,"Observed violation\nBAD",GOLD),
-        "uncertain":(.51,.11,.30,.14,"No violation, evidence missing\nUNASSESSABLE",GREY),
+        "bad":(.17,.11,.27,.14,"Essential rule violated\nBAD",GOLD),
+        "uncertain":(.51,.11,.30,.14,"Essential evidence missing\nUNASSESSABLE",GREY),
         "good":(.85,.11,.26,.14,"All essential rules pass\nGOOD",TEAL)},
         [("cycle","gate"),("gate","missing"),("gate","rules"),("rules","bad"),("rules","uncertain"),("rules","good")],(9,4.6))
 
@@ -85,8 +89,8 @@ def classifier_figures():
     for offset,key,color,label in ((-.19,"accuracy",BLUE,"Accuracy"),(.19,"macro_F1",TEAL,"Macro-F1")):
         bars=ax.bar(x+offset,[100*float(r[key]) for r in v],.36,color=color,label=label)
         ax.bar_label(bars,fmt="%.2f",padding=3,fontsize=9)
-    ax.set(xticks=x,xticklabels=["Random Forest","RBF SVM","5-NN"],ylim=(0,109),ylabel="Validation score (%)")
-    ax.legend(loc="lower right")
+    ax.set(xticks=x,xticklabels=[{"random_forest":"Random Forest","svm":"RBF SVM","knn":"5-NN"}[r["classifier"]] for r in v],ylim=(0,109),ylabel="Validation score (%)")
+    ax.legend(loc="upper center", bbox_to_anchor=(.5, -.12), ncols=2)
     export(fig,"02_model_validation")
     rows=read("03_rf_test")
     fig,ax=chart("Selected forest on held-out frames")

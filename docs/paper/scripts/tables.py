@@ -74,8 +74,25 @@ def videos():
         pairs = list(csv.DictReader(stream))
     history = {(r["video_path"],r["mode"]): r for r in before}
     final = {(r["file"],r["mode"]): r for r in after}
-    assert len(history) == len(final) == len(pairs) == 36
+    assert len(before) == len(after) == len(history) == len(final) == len(pairs) == 36
     assert {(r["filename"],r["mode"]) for r in pairs} == set(history) == set(final)
+    clips = {name for name, _ in history}
+    assert len(clips) == 18
+    assert set(history) == {(name, mode) for name in clips for mode in ("manual", "automatic")}
+    for pair in pairs:
+        key = (pair["filename"], pair["mode"])
+        original = history[key]
+        assert original["status"] == "ok" and not original["error"]
+        assert original["exercise"] == pair["exercise"] == final[key]["exercise"]
+        assert int(pair["frames"]) == original["source_frames"] == original["processed_frames"]
+        assert original["observations"]["raw"] == final[key]["raw"]
+        assert all(original[key] is None for key in ("human_count", "human_good", "human_bad"))
+        for field in ("total_cycles", "good", "bad", "unassessable"):
+            assert int(pair["before_" + field]) == original[field]
+        for stage in ("before", "after"):
+            count = int(pair[stage + "_total_cycles"])
+            assert count == int(pair[stage + "_exercise_cycles"])
+            assert count == sum(int(pair[stage + "_" + field]) for field in ("good", "bad", "unassessable"))
     result = []
     for exercise in ("Squat","Push-up","Pull-up","Jumping Jack","Russian Twist"):
         for mode in ("manual","automatic"):
