@@ -32,6 +32,7 @@ class Snapshot:
     last: Assessment | None
     highlight: bool
     tracking: bool
+    counting_knee_deg: float | None = None
 
 
 class Session:
@@ -95,7 +96,7 @@ class Session:
             feedback = self.cue
         quality = sum(self.assessor.totals.values(), Counter())
         return Snapshot(pose.seconds - self.start, prediction, decision, count, smooth.angles,
-                        sum(self.counter.totals.values()), quality, feedback, self.last, highlight, tracking)
+                        sum(self.counter.totals.values()), quality, feedback, self.last, highlight, tracking, motion.angles.Knee_Angle)
 
     def finish(self, directory, partial=False):
         if self.report is None:

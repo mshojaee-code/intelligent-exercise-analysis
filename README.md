@@ -161,6 +161,21 @@ Use `--counting-config PATH` with a copy of `exercise_analysis/config/counting.j
 to change the provisional settings. See the [counting conventions and view
 limits](docs/architecture.md#repetition-counting).
 
+### Inspect a squat frame by frame
+
+From the repository root, after provisioning the demo clips:
+
+```bash
+python run.py --video recordings/demo/subject_002_squat_good_side.mp4 --headless --trace /tmp/squat-auto.csv
+python run.py --video recordings/demo/subject_002_squat_good_side.mp4 --headless --manual Squat --trace /tmp/squat-manual.csv
+```
+
+Choose a new trace pathname for each run. Each row records elapsed video time,
+the aspect-corrected EMA knee angle, raw and active labels, decision reason,
+counter exercise and phase, warning, continuity reset, cycle event and verdict.
+Empty angles mean the knee observation was unavailable. The frame trace and
+five-row session summary are separate files. [Squat return and form rules](docs/fixed_exercise_protocols.md#parallel-bodyweight-squat)
+
 ## Assess form during each cycle
 
 After the same offline setup, run from the repository root:

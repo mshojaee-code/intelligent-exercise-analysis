@@ -13,8 +13,11 @@ show the smoothed Kaggle measurements. They can differ from protocol angles.
 
 Counting requires an ordered excursion, a return and at least 0.18 s from the
 last observed start posture. Each completed attempt gets exactly one assessment.
-Short visibility or recognition gaps pause progress. A gap exceeding 0.65 s
-discards the unfinished attempt. Manual selection still requires valid geometry.
+Short visibility or recognition gaps pause progress. Loss of countable geometry
+for more than 0.65 s discards the unfinished attempt. During an automatic squat
+already in motion, observable squat joints can preserve the paused phase for
+up to 1.2 s since the last accepted measurement. Recognition must reconfirm
+before a paused attempt can complete. Manual selection still requires valid geometry.
 For the side-view counters the projected horizontal hip width must be at most
 0.65 torso lengths. For quality, both shoulder and hip widths must be at most
 0.45 torso lengths. The front-view counters require at least 0.30 torso lengths
@@ -41,8 +44,18 @@ These are engineering defaults pending independent calibration.
 - **Setup and cycle.** Stand upright side-on with hip, knee and ankle visible.
   Bend hips and knees, descend, then stand up. The counter can acquire a stance
   at knee angle ≥150°. It departs at ≤145°, latches a deliberate attempt at
-  ≤135° and finishes on return to ≥160°. The knee angle has its vertex at the
-  left knee and endpoints at hip and ankle.
+  ≤135° and normally finishes on return to ≥160°. The knee angle has its vertex
+  at the left knee and endpoints at hip and ankle.
+- **Return below lockout.** A measured ≥160° stance supplies the reference height, defined as the
+  vertical hip-to-ankle separation divided by the sum of projected thigh and
+  shin lengths. A second return path requires the hips to descend by at least
+  0.20 leg lengths at depth on two observations, then recover at least 90% of
+  that excursion on two consecutive observations with knee ≥145°. The smoothed
+  knee must plateau or start falling while still in that return band. This
+  separates a new descent from the previous ascent. After such a return a
+  fresh hip descent is required for another count unless full extension is
+  observed first. Missing observations break the sample pair. These
+  engineering tolerances apply to counting only.
 - **Essential evidence.** Establish standing at both ends with knee ≥160° and
   shoulder, hip, knee and ankle ordered from top to bottom. A start acquired
   during a recognition gap recovery below 160° leaves the strict starting

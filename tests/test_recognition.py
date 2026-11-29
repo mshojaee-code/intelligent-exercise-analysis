@@ -80,6 +80,25 @@ class RecognitionTests(unittest.TestCase):
         self.policy.select("Push-up")
         self.assertEqual(self.policy.update(.9, evidence("Push-up"), upright=True).active, "Push-up")
 
+    def test_retaining_upright_squat_requires_unexpired_confident_votes(self):
+        p = Recognition(LABEL_MAP.values(), min_score=.6, min_margin=.25, min_share=.6,
+                        window_seconds=1.2, max_votes=90, min_votes=3, hold_seconds=.65)
+        for t in (0, .1, .2):
+            p.update(t, evidence(), upright=True)
+        for t, upright, expected in [(.9, False, "Unknown"), (1., True, "Squat"),
+                                     (1.21, True, "Unknown"), (1.5, True, "Unknown")]:
+            self.assertEqual(p.update(t, evidence("Pull-up", score=.55), upright=upright).active, expected)
+        self.assertEqual(p.update(1.6, MISSING, upright=True).active, "Unknown")
+
+    def test_competing_label_needs_its_own_quorum_to_replace_squat(self):
+        p = self.policy
+        for t in (0, .1, .2):
+            p.update(t, evidence())
+        p.update(.62, evidence("Pull-up"))
+        sparse = p.update(.63, evidence("Pull-up"))
+        self.assertNotEqual(sparse.active, "Pull-up")  # Two rival votes out of three.
+        self.assertEqual(p.update(.64, evidence("Pull-up")).active, "Pull-up")
+
     def test_manual_choices_preserve_validity_and_reset_auto(self):
         for t in (0, .01, .02):
             self.policy.update(t, evidence())

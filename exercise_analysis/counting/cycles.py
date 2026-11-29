@@ -93,6 +93,60 @@ class Movement:
         return False
 
 
+class SquatMovement(Movement):
+    """Allow a corroborated return to the observed standing leg height."""
+
+    def reset(self):
+        super().reset()
+        self.standing_height = self.bottom_height = None
+        self.recovered_start = False
+        self.interrupt_samples()
+
+    def interrupt_samples(self):
+        self.previous_low = None
+        self.return_angle = None
+        self.return_confirmed = False
+
+    def flex(self, value, now):
+        angle, height = value
+        finished = super().flex(angle, now)
+        if self.phase == "Standing":
+            # A knee dip alone after a soft endpoint could be jitter around the
+            # same standing posture. Require a fresh hip descent in that case.
+            if finished and self.recovered_start:
+                finished = self.has_excursion()
+            if self.started == now:
+                self.standing_height = height if angle + EPSILON >= self.limits["start_deg"] else None
+                self.recovered_start = False
+            self.bottom_height = None
+            self.interrupt_samples()
+        elif self.phase == "Attempt depth":
+            if self.previous_low is not None:
+                low_pair = max(self.previous_low, height)
+                self.bottom_height = low_pair if self.bottom_height is None else min(self.bottom_height, low_pair)
+            self.previous_low = height
+        elif self.phase == "Returning" and self.has_excursion():
+            excursion = self.standing_height - self.bottom_height
+            in_return_band = angle >= self.limits["depart_deg"]
+            restored = in_return_band and height >= self.bottom_height + self.limits["height_recovery_share"] * excursion
+            # Two observations establish height recovery. A plateau or first
+            # falling knee angle confirms the top while still in the return band.
+            if in_return_band and self.return_angle is not None and angle <= self.return_angle and (
+                    self.return_confirmed or restored):
+                self.phase, self.started, self.progress = "Standing", now, 0.
+                self.recovered_start = True
+                self.bottom_height = None
+                self.interrupt_samples()
+                return True
+            self.return_confirmed = restored and self.return_angle is not None
+            self.return_angle = angle if restored else None
+        return finished
+
+    def has_excursion(self):
+        return (self.standing_height is not None and self.bottom_height is not None and
+                self.standing_height - self.bottom_height >= self.limits.get("min_height_excursion", float("inf")))
+
+
 def measurement(exercise, pose, angles, config, visibility, aspect):
     """Project normalized landmarks into image-height units for counting geometry."""
     required = ["LEFT_HIP", "RIGHT_HIP", "LEFT_SHOULDER"]
@@ -125,6 +179,12 @@ def measurement(exercise, pose, angles, config, visibility, aspect):
         angle = angles.Knee_Angle if exercise == "Squat" else angles.Elbow_Angle
         if angle is None or not isfinite(angle):
             return None, "Angle unavailable"
+        if exercise == "Squat":
+            knee, ankle = points["LEFT_KNEE"], points["LEFT_ANKLE"]
+            length = dist(hip, knee) + dist(knee, ankle)
+            if length == 0:
+                return None, "Leg not measurable"
+            return (angle, (ankle[1] - hip[1]) / length), ""
         return angle, ""
     if hip_span < config["min_front_hip_width_over_torso"] * torso:
         return None, "Use a front view"
@@ -161,6 +221,7 @@ class CountState:
     warning: str
     event: CompletedCycle | None
     cycle_started: float | None = None
+    reset_reason: str = ""
 
 
 class SessionCounter:
@@ -170,6 +231,16 @@ class SessionCounter:
             acquire = limits.get("acquire_deg", limits["start_deg"])
             if not 0 <= limits["peak_deg"] < limits["depart_deg"] < acquire <= limits["start_deg"] <= 180:
                 raise ValueError(f"Invalid flexion thresholds for {name}")
+        height_keys = {"min_height_excursion", "height_recovery_share"}
+        configured = height_keys.intersection(config["Squat"])
+        if configured and configured != height_keys:
+            raise ValueError("Squat height recovery needs both excursion and recovery settings")
+        for key in configured:
+            if not 0 < config["Squat"][key] <= 1:
+                raise ValueError(f"Invalid squat {key}")
+        self.squat_pause = config["Squat"].get("max_recognition_pause_seconds", config["max_gap_seconds"])
+        if not isfinite(self.squat_pause) or self.squat_pause <= 0:
+            raise ValueError("Invalid squat recognition pause")
         jack, twist = config["Jumping Jack"], config["Russian Twist"]
         if not 0 < jack["closed_span"] < jack["open_span"]:
             raise ValueError("Invalid jumping jack span thresholds")
@@ -181,10 +252,12 @@ class SessionCounter:
                 raise ValueError(f"{key} must be finite and positive")
         self.config = config
         self.visibility = visibility
-        self.machines = {name: Movement(name, config)
-                         for name in (*FLEXION, "Jumping Jack", "Russian Twist")}
+        self.machines = {"Squat": SquatMovement("Squat", config)}
+        for name in ("Push-up", "Pull-up", "Jumping Jack", "Russian Twist"):
+            self.machines[name] = Movement(name, config)
         self.totals = dict.fromkeys(self.machines, 0)
         self.active = self.mode = self.candidate = None
+        self.last_squat_gap_sample = -float("inf")
         self.last_valid = self.last_time = -float("inf")
         self.candidate_since = 0.
 
@@ -193,10 +266,18 @@ class SessionCounter:
         if not isfinite(now) or now <= self.last_time or smooth.seconds != now:
             raise ValueError("Counting needs synchronized, strictly increasing timestamps")
         self.last_time = now
+        reset_reason = ""
         if self.mode != decision.mode:
+            if self.active:
+                reset_reason = "Mode changed"
             self.active = self.candidate = None
             self.mode = decision.mode
-        if self.active and now - self.last_valid > self.config["max_gap_seconds"]:
+        gap = self.config["max_gap_seconds"]
+        tracked_pause = (self.active == "Squat" and self.last_squat_gap_sample > self.last_valid
+                         and now - self.last_squat_gap_sample <= gap
+                         and now - self.last_valid <= self.squat_pause)
+        if self.active and now - self.last_valid > gap and not tracked_pause:
+            reset_reason = "Observation gap expired"
             self.machines[self.active].reset()
             self.active = None
         name = decision.active
@@ -210,13 +291,16 @@ class SessionCounter:
             if self.active and self.mode == "Auto" and now - self.candidate_since < self.config["switch_confirm_seconds"]:
                 warning = "Confirming exercise"
             else:
+                if self.active:
+                    reset_reason = "Exercise switched"
                 self.active, self.candidate = name, None
                 self.machines[name].reset()
+                self.last_squat_gap_sample = -float("inf")
         else:
             self.candidate = None
 
         if not self.active:
-            return CountState(None, "Find start", 0., 0, warning, None)
+            return CountState(None, "Find start", 0., 0, warning, None, reset_reason=reset_reason)
         machine = self.machines[self.active]
         event = None
         if not warning:
@@ -228,5 +312,14 @@ class SessionCounter:
                 if start is not None:
                     self.totals[self.active] += 1
                     event = CompletedCycle(self.active, self.totals[self.active], start, now)
+        if warning and self.active == "Squat":
+            machine.interrupt_samples()
+            if (self.mode == "Auto" and warning in ("Recognition gap", "Confirming exercise")
+                    and machine.phase not in ("Standing", "Find start")):
+                value, _ = measurement("Squat", pose, smooth.angles, self.config, self.visibility, aspect)
+                if value is not None:
+                    # Preserve ownership only. Ambiguous frames supply neither
+                    # phase transitions nor successful form observations.
+                    self.last_squat_gap_sample = now
         return CountState(self.active, machine.phase, machine.progress, self.totals[self.active],
-                          warning, event, machine.started)
+                          warning, event, machine.started, reset_reason)

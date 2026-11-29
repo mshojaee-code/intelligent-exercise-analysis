@@ -58,6 +58,14 @@ class FormTests(unittest.TestCase):
         other = FormAssessor(self.form_cfg, .5)
         self.assertFalse(any(other.totals.values()))
 
+    def test_recovered_squat_endpoint_still_requires_strict_standing_for_good(self):
+        bottom = {"LEFT_HIP": Landmark(.48, .73, 1), "LEFT_KNEE": Landmark(.65, .73, 1)}
+        for angle in (170, 145, 105, 100, 145, 151, 152, 151):
+            result = self.step("Squat", angle, changes=bottom if angle <= 105 else None)
+        self.assertEqual(result.cycle.number, 1)
+        self.assertEqual(result.status, "BAD")
+        self.assertIn("squat_standing_deg", result.failed)
+
     def test_incorrect_completed_cycles_and_midcycle_failures(self):
         for name, rule in [("Squat", "squat_thigh_deg"), ("Push-up", "push_alignment_deg"),
                            ("Jumping Jack", "jack_mismatch_fraction")]:

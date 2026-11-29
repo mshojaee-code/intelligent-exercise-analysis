@@ -18,3 +18,32 @@
 | Completed | Milestones 11B and 12, final engineering and prerecorded university demo | 93 local tests passed. All 36 real-video runs reached EOF. Manual cycles stayed at 104 and automatic cycles increased from 53 to 77. [Evaluation](docs/final_evaluation.md) · [Ubuntu and PyCharm guide](docs/university_demo.md) |
 | Completed | University paper research materials | Reconciled the frozen forest, split and 18-video paired results. Eight figures, eleven tables and 23 references support the Persian manuscript. [Results and reproduction](docs/paper/results_summary.md) |
 | Pending | Target laptop and independent human references | Verify the physical webcam, display and throughput on the presentation laptop. Independent count and form accuracy require timestamped, protocol-compatible annotations. |
+
+### Squat continuity regression against main 8ca0649
+
+Real CPU replays used the checksum-matched subject 002 side-view demo files.
+A label change counts adjacent frames with different active decisions, including
+transitions through Unknown. G/B/U are software verdicts on completed cycles.
+
+| Clip and mode | Cycles before → after | G/B/U before → after | Unknown frames | Label changes |
+|---|---:|---|---:|---:|
+| Squat, manual (467 frames) | 7 → 12 | 3/1/3 → 1/7/4 | 0 → 0 | 0 → 0 |
+| Squat, automatic | 5 → 12 | 2/0/3 → 1/6/5 | 76 → 67 | 31 → 29 |
+| Push-up, manual (468 frames) | 12 → 12 | 12/0/0 → 12/0/0 | 0 → 0 | 0 → 0 |
+| Push-up, automatic | 12 → 12 | 12/0/0 → 12/0/0 | 2 → 2 | 1 → 1 |
+
+The old manual counter kept one attempt open from 15.8 to 27.07 s. Intermediate
+EMA knee maxima of 147.6°, 158.9°, 150.2° and 157.9° missed the 160° return.
+Both modes now register separate returns at 18.07, 20.13, 22.33 and 24.67 s.
+Automatic counting also used to abandon the in-progress attempt during the
+26.00–26.73 s recognition gap. The revised trace preserves it until reacquisition.
+Each endpoint receives the existing independent form check. A count at partial
+extension can therefore be BAD, and missing evidence can leave it UNASSESSABLE.
+
+On the other athlete's subject 001 Good squat clip, the final run still gave
+six UNASSESSABLE manual cycles and zero automatic cycles, the same counts as
+the archived main results. Automatic mode had 398 Unknown and 36 wrong-active
+frames out of 479. The footage includes background people and has no
+protocol-matched per-cycle reference. The targeted results describe regression
+behavior on these clips. The full suite passed 101 tests with real pose inference
+enabled on the separate development clip.

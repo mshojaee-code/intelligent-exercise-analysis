@@ -1,5 +1,6 @@
 """Deterministic session, CSV and application lifecycle tests with synthetic inputs."""
 import csv
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -50,6 +51,23 @@ class SessionTests(unittest.TestCase):
         self.assertEqual({r["session_id"] for r in rows}, {s.session_id})
         with self.assertRaisesRegex(ValueError, "ended"):
             s.step(PoseFrame(19, {}), 1)
+
+    def test_optional_trace_records_counter_angle_resets_and_event_once(self):
+        stream = StringIO()
+        record = run.frame_trace(stream)
+        s = self.session
+        s.controls.select("Push-up")
+        for i, angle in enumerate([170, 140, 90, 90, 140, 170]):
+            pose, _ = frame("Push-up", angle, i / 10)
+            record(s.step(pose, 1))
+        s.controls.select(None)
+        record(s.step(PoseFrame(.6, {}), 1))
+        rows = list(csv.DictReader(StringIO(stream.getvalue())))
+        self.assertEqual([r["completed_cycle"] for r in rows], [""] * 5 + ["1", ""])
+        self.assertEqual((rows[5]["phase"], rows[5]["verdict"]), ("Extended", "GOOD"))
+        self.assertAlmostEqual(float(rows[0]["counting_knee_deg"]), 180)
+        self.assertEqual((rows[-1]["active"], rows[-1]["warning"], rows[-1]["reset"],
+                          rows[-1]["counting_knee_deg"]), ("Unknown", "Recognition gap", "Mode changed", ""))
 
     def test_completed_quality_progress_and_feedback_match_export(self):
         s = self.session
