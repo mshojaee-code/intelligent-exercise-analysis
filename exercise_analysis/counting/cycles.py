@@ -108,7 +108,8 @@ def measurement(exercise, pose, angles, config, visibility, aspect):
     for key in required:
         p = pose.landmarks.get(key)
         if p is None or not p.reliable(visibility) or not (0 <= p.x <= 1 and 0 <= p.y <= 1):
-            return None, "Required joints unreliable"
+            side, joint = key.split("_", 1)
+            return None, f"{side.title()} {joint.replace('_', ' ').title()} unreliable - adjust camera"
         points[key] = (p.x * aspect, p.y)
     hip, shoulder = points["LEFT_HIP"], points["LEFT_SHOULDER"]
     torso = dist(hip, shoulder)
@@ -124,7 +125,8 @@ def measurement(exercise, pose, angles, config, visibility, aspect):
             return None, "Need visible overhead grip"
         angle = angles.Knee_Angle if exercise == "Squat" else angles.Elbow_Angle
         if angle is None or not isfinite(angle):
-            return None, "Angle unavailable"
+            angle_name = "Knee" if exercise == "Squat" else "Elbow"
+            return None, f"{angle_name} angle unavailable - use a clearer side view"
         return angle, ""
     if hip_span < config["min_front_hip_width_over_torso"] * torso:
         return None, "Use a front view"
