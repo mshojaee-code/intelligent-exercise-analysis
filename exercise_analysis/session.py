@@ -6,6 +6,7 @@ import json
 from uuid import uuid4
 
 from exercise_analysis.classification.prediction import Prediction
+from exercise_analysis.classification.input_quality import InputQuality, predict_if_ready
 from exercise_analysis.confidence.recognition import Decision, Recognition
 from exercise_analysis.counting.cycles import CountState, SessionCounter
 from exercise_analysis.features.joint_angles import Angles, extract
@@ -32,6 +33,7 @@ class Snapshot:
     last: Assessment | None
     highlight: bool
     tracking: bool
+    input_quality: InputQuality | None = None
 
 
 class Session:
@@ -60,7 +62,7 @@ class Session:
             raise ValueError("Session has ended")
         raw = extract(pose, self.visibility)
         smooth = self.ema.update(raw)
-        prediction = self.classifier.predict_scored(raw)
+        rf_quality, prediction = predict_if_ready(self.classifier, pose, raw, self.visibility)
         upright = horizontal_torso(projected(pose, aspect, self.visibility)) is False
         decision = self.controls.update(pose.seconds, prediction, upright=upright)
         motion = self.motion_ema.update(motion_angles(pose, aspect, self.visibility))
@@ -80,6 +82,8 @@ class Session:
         warning = count.warning
         if not tracking:
             warning = "Tracking lost - step into view"
+        elif decision.mode == "Auto" and not rf_quality.ready:
+            warning = rf_quality.feedback
         elif decision.active == "Unknown":
             warning = decision.reason
         context = (decision.mode, decision.active)
@@ -95,7 +99,8 @@ class Session:
             feedback = self.cue
         quality = sum(self.assessor.totals.values(), Counter())
         return Snapshot(pose.seconds - self.start, prediction, decision, count, smooth.angles,
-                        sum(self.counter.totals.values()), quality, feedback, self.last, highlight, tracking)
+                        sum(self.counter.totals.values()), quality, feedback, self.last, highlight, tracking,
+                        rf_quality)
 
     def finish(self, directory, partial=False):
         if self.report is None:
