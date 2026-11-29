@@ -85,6 +85,23 @@ class CountingTests(unittest.TestCase):
                     self.step(name, -1)
                 self.assertIsNone(self.step(name, start).event)
 
+    def test_missing_joint_warning_identifies_the_joint_and_pauses_counting(self):
+        self.step("Push-up", 165)
+        self.step("Push-up", 90)
+        state = self.step("Push-up", 90, hidden="LEFT_ELBOW")
+        self.assertIn("Left Elbow", state.warning)
+        self.assertIn("adjust camera", state.warning)
+        self.assertIsNone(state.event)
+        self.assertEqual(state.total, 0)
+
+    def test_missing_squat_angle_gives_specific_instruction(self):
+        self.step("Squat", 165)
+        pose, angles = frame("Squat", 130, 1)
+        angles = AngleFrame(1, Angles(None, 130, None, None, None))
+        state = self.session.update(Decision("Squat", "Manual", "", False), pose, angles, 1)
+        self.assertIn("Knee angle unavailable", state.warning)
+        self.assertIsNone(state.event)
+
     def test_short_unknown_and_unconfirmed_change_freeze_in_progress(self):
         for value in (165, 140, 110):
             self.step("Squat", value, mode="Auto")
