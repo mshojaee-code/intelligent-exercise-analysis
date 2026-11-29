@@ -46,13 +46,32 @@ def render(bgr, pose, state, visibility, source, help_open=False, *, bar_y=None)
     x, y = 20 + (692-w)//2, 60 + (386-h)//2
     canvas[y:y+h, x:x+w] = preview
 
-    # A blocked measurement must be obvious even from across the room.
-    warning = "Tracking lost - step into view" if not state.tracking else state.count.warning
-    if warning and (not state.tracking or state.decision.active != "Unknown"):
-        cv2.rectangle(canvas, (28, 70), (703, 168), (26, 31, 114), -1)
-        cv2.rectangle(canvas, (28, 70), (703, 168), CORAL, 2)
-        text(canvas, "ADJUST CAMERA / BODY POSITION", 45, 106, .76, INK, 637, 2)
-        text(canvas, warning, 45, 145, .67, INK, 637, 1)
+    # RF classification needs all five angles, regardless of which exercise is being shown.
+    quality = getattr(state, "input_quality", None)
+    title = details = action = None
+    if not state.tracking:
+        title = "PERSON NOT DETECTED - COUNTING PAUSED"
+        details = "Move into view and show your full body"
+        action = "Keep LEFT shoulder, elbow, wrist, hip, knee and ankle visible"
+    elif state.decision.mode == "Auto" and quality is not None and not quality.ready:
+        title = "RF INPUT INCOMPLETE - COUNTING PAUSED"
+        details = quality.angles_text
+        action = quality.action_text
+    elif state.decision.mode == "Auto" and state.decision.active == "Unknown" and state.decision.reason in (
+            "Low score", "Small score margin", "Split vote", "Need horizontal torso"):
+        title = "EXERCISE NOT CONFIRMED - COUNTING PAUSED"
+        details = "All five RF angles are present"
+        action = "Reason: " + state.decision.reason
+    elif state.count.warning and state.decision.active != "Unknown":
+        title = "COUNTING PAUSED"
+        details = state.count.warning
+        action = "Check the required joints and camera view"
+    if title:
+        cv2.rectangle(canvas, (28, 68), (703, 205), (26, 31, 114), -1)
+        cv2.rectangle(canvas, (28, 68), (703, 205), CORAL, 2)
+        text(canvas, title, 44, 104, .71, INK, 643, 2)
+        text(canvas, details, 44, 147, .66, INK, 643)
+        text(canvas, action, 44, 183, .63, INK, 643)
 
     # Recognition and cumulative session scores
     cv2.rectangle(canvas, (726, 60), (1099, 503), PANEL, -1)
@@ -89,7 +108,7 @@ def render(bgr, pose, state, visibility, source, help_open=False, *, bar_y=None)
         text(canvas, "--" if value is None else f"{value:.0f} deg", x, 495, .57)
 
     cv2.rectangle(canvas, (20, 517), (1099, 590), PANEL, -1)
-    accent = CORAL if not state.tracking else AMBER if state.count.warning else MINT
+    accent = CORAL if not state.tracking or (state.decision.mode == "Auto" and quality is not None and not quality.ready) else AMBER if state.count.warning else MINT
     cv2.rectangle(canvas, (20, 517), (25, 590), accent, -1)
     text(canvas, "FEEDBACK", 38, 541, .4, MUTED)
     text(canvas, state.feedback, 38, 574, .75, INK, 645)
