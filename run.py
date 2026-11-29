@@ -1,5 +1,6 @@
 """Launch the offline exercise analysis dashboard from the repository root."""
 import argparse
+import csv
 from contextlib import ExitStack
 import os
 from pathlib import Path
@@ -13,6 +14,25 @@ from exercise_analysis.classification.bundle import Classifier
 from exercise_analysis.pose.mediapipe_adapter import DEFAULT_FACE, PoseEstimator
 from exercise_analysis.session import Session, config
 from exercise_analysis.ui.dashboard import render
+
+
+def frame_trace(stream):
+    writer = csv.writer(stream)
+    writer.writerow(("frame", "elapsed_s", "counting_knee_deg", "raw_label", "active", "reason",
+                     "counter_exercise", "phase", "warning", "reset", "cycle_start_s",
+                     "completed_cycle", "verdict", "session_cycles"))
+    frames = 0
+
+    def record(state):
+        nonlocal frames
+        frames += 1
+        count = state.count
+        writer.writerow((frames, state.elapsed, state.counting_knee_deg, state.prediction.exercise,
+                         state.decision.active, state.decision.reason, count.exercise, count.phase,
+                         count.warning, count.reset_reason, count.event.started if count.event else count.cycle_started,
+                         count.event.number if count.event else None, state.last.status if count.event else None,
+                         state.completed))
+    return record
 
 
 def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=None, bar_y=None, face_model=DEFAULT_FACE):
@@ -79,6 +99,7 @@ def main():
     inputs.add_argument("--video", type=Path)
     parser.add_argument("--manual", choices=config("baseline")["exercises"])
     parser.add_argument("--headless", action="store_true")
+    parser.add_argument("--trace", type=Path, metavar="NEW.csv", help="Write one diagnostic row per frame")
     parser.add_argument("--output", type=Path, default=Path("sessions"))
     parser.add_argument("--model", type=Path, default=Path("models/pose_landmarker_lite.task"))
     parser.add_argument("--bundle", type=Path, default=Path("artifacts/kaggle-frame-v1"))
@@ -86,8 +107,14 @@ def main():
     parser.add_argument("--face-model", type=Path, default=DEFAULT_FACE, help="Local optional face_landmarker.task")
     args = parser.parse_args()
     try:
-        session, path = run(args.video if args.video is not None else args.webcam, args.model,
-                            args.bundle, args.output, args.manual, args.headless, bar_y=args.bar_y, face_model=args.face_model)
+        with ExitStack() as resources:
+            observe = None
+            if args.trace:
+                stream = resources.enter_context(args.trace.open("x", newline="", encoding="utf-8"))
+                observe = frame_trace(stream)
+            session, path = run(args.video if args.video is not None else args.webcam, args.model,
+                                args.bundle, args.output, args.manual, args.headless, on_frame=observe,
+                                bar_y=args.bar_y, face_model=args.face_model)
     except KeyboardInterrupt:
         parser.exit(130, "Session interrupted\n")
     except (OSError, ValueError, KeyError, RuntimeError, cv2.error) as error:

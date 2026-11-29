@@ -46,9 +46,19 @@ class Recognition:
             self.confirmed = None
             self.manual = exercise
 
-    def uncertain(self, seconds, reason):
+    def vote_counts(self, upright):
+        return Counter(label for _, label in self.votes if not (upright and label == "Push-up"))
+
+    def uncertain(self, seconds, reason, upright=False):
         if self.confirmed and seconds - self.last_support <= self.hold_seconds:
             return Decision(self.confirmed, "Auto", "Recent consensus", True)
+        if self.confirmed == "Squat" and upright and self.hold_seconds > 0:
+            # The current frame casts no vote. Require an unexpired quorum
+            # actually supporting Squat before retaining it on an upright pose.
+            counts = self.vote_counts(upright)
+            support = counts["Squat"]
+            if support >= self.min_votes and support > counts.total() / 2 and support >= self.min_share * counts.total():
+                return Decision("Squat", "Auto", "Window supports upright squat", True)
         return Decision("Unknown", "Auto", reason, True)
 
     def update(self, seconds: float, prediction: Prediction, *, upright=False) -> Decision:
@@ -65,22 +75,25 @@ class Recognition:
         if not valid:
             return Decision("Unknown", "Auto", "Missing landmarks", False)
         if upright and prediction.exercise == "Push-up":
-            return self.uncertain(seconds, "Need horizontal torso")
+            return self.uncertain(seconds, "Need horizontal torso", upright)
         if prediction.top_score < self.min_score:
-            return self.uncertain(seconds, "Low score")
+            return self.uncertain(seconds, "Low score", upright)
         if prediction.margin < self.min_margin:
-            return self.uncertain(seconds, "Small score margin")
+            return self.uncertain(seconds, "Small score margin", upright)
 
         self.votes.append((seconds, prediction.exercise))
-        counts = Counter(label for _, label in self.votes if not (upright and label == "Push-up"))
+        counts = self.vote_counts(upright)
         support = counts.total()
         if support < self.min_votes:
-            return self.uncertain(seconds, "Gathering votes")
+            return self.uncertain(seconds, "Gathering votes", upright)
         leaders = counts.most_common(2)
         winner, count = leaders[0]
         tied = len(leaders) == 2 and count == leaders[1][1]
         if tied or count / support < self.min_share:
-            return self.uncertain(seconds, "Split vote")
+            return self.uncertain(seconds, "Split vote", upright)
+        if self.confirmed == "Squat" and seconds - self.last_support <= self.window and winner != "Squat" and (
+                count < self.min_votes or winner != prediction.exercise):
+            return self.uncertain(seconds, "Confirming exercise", upright)
         if winner == prediction.exercise:
             self.confirmed, self.last_support = winner, seconds
         return Decision(winner, "Auto", "Majority vote", True)

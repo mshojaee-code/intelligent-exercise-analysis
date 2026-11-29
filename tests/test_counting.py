@@ -6,7 +6,7 @@ from importlib.resources import files
 import unittest
 
 from exercise_analysis.confidence.recognition import Decision
-from exercise_analysis.counting.cycles import SessionCounter
+from exercise_analysis.counting.cycles import SessionCounter, SquatMovement
 from exercise_analysis.features.joint_angles import AngleFrame, Angles
 from exercise_analysis.pose import Landmark, PoseFrame
 
@@ -151,6 +151,56 @@ class CountingTests(unittest.TestCase):
                 self.assertIsNone(state.event)
             self.tick += 1
             self.assertEqual(state.total, 0)
+
+    def test_squat_recovers_repeated_standing_turns_without_knee_lockout(self):
+        m = SquatMovement("Squat", self.cfg)
+        # (EMA knee degrees, hip-to-ankle height / projected leg length).
+        cycle = [(140, .80), (110, .55), (108, .54), (146, .90),
+                 (148, .96), (151, .97), (149, .94)]
+        trace = [(162, 1.)] + cycle * 2
+        events = [i for i, value in enumerate(trace) if m.observe(value, i / 10) is not None]
+        self.assertEqual(events, [7, 14])
+        # Knee jitter around the recovered standing posture cannot become
+        # another squat when the hips never descend.
+        for i, angle in enumerate([134, 132, 161], len(trace)):
+            self.assertIsNone(m.observe((angle, .97), i / 10))
+
+    def test_squat_partial_recovery_and_single_landmark_spikes(self):
+        for lows, tops in [
+            ([.55, .54], [.80, .81, .80]),  # Hips remain below standing.
+            ([.90, .52], [.98, .98, .98]),  # Only one low hip sample.
+            ([.55, .54], [.85, .98, .85]),  # Only one high hip sample.
+        ]:
+            with self.subTest(lows=lows, tops=tops):
+                m = SquatMovement("Squat", self.cfg)
+                trace = [(162, 1.), (135, lows[0]), (110, lows[1]), (145, .8),
+                         *zip((149, 151, 150), tops)]
+                for i, value in enumerate(trace):
+                    self.assertIsNone(m.observe(value, i / 10))
+
+    def test_tracked_recognition_pause_is_bounded_and_requires_reconfirmation(self):
+        for ticks, hidden, expected in [(8, None, 1), (14, None, 0), (8, "LEFT_HIP", 0)]:
+            with self.subTest(ticks=ticks, hidden=hidden):
+                self.session = SessionCounter(self.cfg, .5)
+                for v in [165, 140, 110]:
+                    self.step("Squat", v, mode="Auto")
+                resets = []
+                for _ in range(ticks):
+                    state = self.step("Squat", 155, active="Unknown", mode="Auto", hidden=hidden)
+                    self.assertIsNone(state.event)
+                    if state.reset_reason:
+                        resets.append(state.reset_reason)
+                state = self.step("Squat", 165, mode="Auto")
+                self.assertEqual(state.total, expected)
+                self.assertEqual(resets, [] if expected else ["Observation gap expired"])
+
+    def test_legacy_custom_squat_settings_still_require_full_extension(self):
+        for key in ("min_height_excursion", "height_recovery_share", "max_recognition_pause_seconds"):
+            del self.cfg["Squat"][key]
+        m = SessionCounter(self.cfg, .5).machines["Squat"]
+        for i, value in enumerate([(162, 1.), (110, .5), (108, .5), (146, .95), (151, .98), (150, .97)]):
+            self.assertIsNone(m.observe(value, i / 10))
+        self.assertIsNotNone(m.observe((160, 1.), .6))
 
     def test_invalid_threshold_configuration(self):
         self.cfg["Squat"]["peak_deg"] = self.cfg["Squat"]["start_deg"]

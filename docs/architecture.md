@@ -31,7 +31,7 @@ Ship model metadata with feature schema version, preprocessing mode, label order
 
 At startup the recognition demo loads the tracked bundle once, checks its SHA-256 against metadata, validates class mapping and schema, and constructs a fresh voter per source. The classifier accepts only RawAngleFrame. Its label-only predict method remains available. The predict_scored method returns a Prediction with canonical per-class scores from predict_proba, the highest-scoring exercise, its score, and its lead over the runner-up. Missing features yield an empty score map and missing input status. These scores are uncalibrated. A future sequence model can emit the same Prediction for the current timestamp.
 
-Recognition.update consumes the timestamp, raw prediction and an optional upright-torso observation. Auto immediately returns Unknown for missing classifier input. The score (0.60), margin (0.25), three-vote minimum and 60% unique-majority gates control acquisition. Eligible frames cast one vote, retained for up to 1.2 seconds or 90 votes. During a weak or split observation a confirmed label can persist for up to 0.65 seconds after the last confident frame that agreed with its majority. Holds do not refresh that clock. Sustained new votes can elect another exercise. A reliably vertical projected torso excludes Push-up votes using the counter's existing plank prerequisite. Manual selection bypasses voting and retains all joint and form checks. These durations are engineering choices evaluated on single-exercise regression clips. Transition performance on independent multi-exercise sequences remains unmeasured.
+Recognition.update consumes the timestamp, raw prediction and an optional upright-torso observation. Auto immediately returns Unknown for missing classifier input. The score (0.60), margin (0.25), three-vote minimum and 60% unique-majority gates control acquisition. Eligible frames cast one vote, retained for up to 1.2 seconds or 90 votes. During a weak or split observation a confirmed label can persist for up to 0.65 seconds after the last confident frame that agreed with its majority. Holds do not refresh that clock. An upright pose may retain a confirmed Squat while the current 1.2-second window still contains at least three confident Squat votes and the required majority. A competing label needs its own quorum and current matching evidence to replace a recent Squat. Sustained new votes can elect another exercise. A reliably vertical projected torso excludes Push-up votes using the counter's existing plank prerequisite. Manual selection bypasses voting and retains all joint and form checks. These durations are engineering choices evaluated on single-exercise regression clips. Transition performance on independent multi-exercise sequences remains unmeasured.
 
 Recognition.select sets the operator's choice and clears history on changes. Each Decision exposes the active label, mode, reason and current feature validity independently. Future counting and form components must check the landmarks required by their own rules even when the operator supplies a label.
 
@@ -56,8 +56,10 @@ gates, minimum duration and prescribed camera views are defined in the
 
 **Continuity.** A brief Unknown label, missing measurement or pending exercise
 change freezes the phase and emits a warning. More than 0.65 s since the last
-accepted measurement invalidates the partial cycle, including across skipped
-frames. An automatic change while tracking requires a continuous new label for
+reliable observation invalidates the partial cycle, including across skipped
+frames. During an in-progress automatic Squat, measurable squat geometry on
+ambiguous frames can keep the frozen phase for at most 1.2 s from the last
+accepted observation. A paused frame cannot complete a cycle or pass a form rule. An automatic change while tracking requires a continuous new label for
 0.20 s. A mode change or manual exercise change immediately requires a fresh
 start. Duplicate or out-of-order timestamps are rejected. The counter accepts a
 manual label even when unrelated classifier features are missing, provided that
