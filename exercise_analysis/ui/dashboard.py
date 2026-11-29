@@ -46,6 +46,14 @@ def render(bgr, pose, state, visibility, source, help_open=False, *, bar_y=None)
     x, y = 20 + (692-w)//2, 60 + (386-h)//2
     canvas[y:y+h, x:x+w] = preview
 
+    # A blocked measurement must be obvious even from across the room.
+    warning = "Tracking lost - step into view" if not state.tracking else state.count.warning
+    if warning and (not state.tracking or state.decision.active != "Unknown"):
+        cv2.rectangle(canvas, (28, 70), (703, 168), (26, 31, 114), -1)
+        cv2.rectangle(canvas, (28, 70), (703, 168), CORAL, 2)
+        text(canvas, "ADJUST CAMERA / BODY POSITION", 45, 106, .76, INK, 637, 2)
+        text(canvas, warning, 45, 145, .67, INK, 637, 1)
+
     # Recognition and cumulative session scores
     cv2.rectangle(canvas, (726, 60), (1099, 503), PANEL, -1)
     mode_color = BLUE if state.decision.mode == "Manual" else MINT
