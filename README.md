@@ -32,7 +32,12 @@ Focus the window and press **H** for controls. **1–5** select Squat, Push-up,
 Pull-up, Jumping Jack or Russian Twist. **A** restores automatic recognition.
 **Q**, **Esc**, closing the window, or the end of a video finishes the session.
 Keep the whole body in view. Use a side view for squats, push-ups and pull-ups,
-and a front view for jacks and seated twists.
+and a front view for jacks and seated twists. When a required joint is not
+reliably visible, or a necessary angle cannot be measured, counting pauses
+and the preview shows a prominent camera/body-position warning identifying
+the missing joint or angle. Fix the framing and resume; prolonged tracking
+gaps reset an incomplete repetition. This is a visibility and approximate
+viewpoint check, not a guarantee that projected 2D angles are anatomically exact.
 
 The large green number counts GOOD repetitions across the session. Total cycles
 also includes BAD and UNASSESSABLE results. The form cues use provisional
