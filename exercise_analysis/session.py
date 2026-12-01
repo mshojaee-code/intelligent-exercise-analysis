@@ -41,9 +41,10 @@ class Snapshot:
 
 
 class Session:
-    def __init__(self, classifier, pose_settings, display_settings, *, bar_y=None, allow_fallback=True):
+    def __init__(self, classifier, pose_settings, display_settings, *, bar_y=None, allow_fallback=True, auto_v2=True):
         self.classifier = classifier
         self.allow_fallback = allow_fallback
+        self.auto_v2 = auto_v2
         self.visibility = pose_settings["min_visibility"]
         self.ema = AngleEMA(pose_settings["ema_alpha"], pose_settings["ema_max_gap_seconds"])
         self.motion_ema = AngleEMA(pose_settings["ema_alpha"], pose_settings["ema_max_gap_seconds"])
@@ -76,7 +77,7 @@ class Session:
             motion_angles(pose, aspect, self.visibility, side="RIGHT"))
         supported = ()
         conditioned = prediction
-        if self.controls.manual is None and not prediction.missing_input:
+        if self.auto_v2 and self.controls.manual is None and not prediction.missing_input:
             geom = condition_on_geometry(prediction, pose, motion_left, motion_right,
                                          aspect, self.visibility, self.counter.config)
             supported, conditioned = geom.compatible, geom.prediction
@@ -84,8 +85,9 @@ class Session:
         proposed = self.controls.update(pose.seconds, conditioned, upright=upright)
         phase = (self.counter.machines[self.counter.active].phase
                  if self.counter.active else "Find start")
-        decision = self.auto_tracker.update(proposed, pose.seconds,
-                                            compatible=supported, phase=phase)
+        decision = (self.auto_tracker.update(proposed, pose.seconds,
+                                             compatible=supported, phase=phase)
+                    if self.auto_v2 else proposed)
         side = "LEFT"
         if decision.active in FLEXION:
             feature = "Knee" if decision.active == "Squat" else "Elbow"
