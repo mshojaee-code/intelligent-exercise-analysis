@@ -235,6 +235,60 @@ def measurement(exercise, pose, angles, config, visibility, aspect, *, side="LEF
         return "closed", ""
     return "between", ""
 
+class TwistWristTracker:
+    """Track actual one-wrist movement calibrated against previously visible pairs.
+
+    The medicine ball may hide the opposite wrist, but we never invent
+    a hidden landmark or silently treat one hand as two. The result carries
+    explicit single_left/single_right provenance to form and diagnostics.
+    """
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.bias = {"LEFT": deque(maxlen=25), "RIGHT": deque(maxlen=25)}
+        self.last_pair_time = None
+
+    def observe(self, pose, cfg, visibility, aspect):
+        value, warning = measurement("Russian Twist", pose, None, cfg,
+                                     visibility, aspect)
+        if value is None:
+            return None, warning, "unavailable"
+        limits = cfg["Russian Twist"]
+        points = pose.landmarks
+        good = {}
+        for side in ("LEFT", "RIGHT"):
+            key = side + "_WRIST"
+            p = points.get(key)
+            if (p is not None and p.reliable(visibility)
+                    and 0 <= p.x <= 1 and 0 <= p.y <= 1):
+                good[side] = p.x * aspect
+        hip = points["LEFT_HIP"]
+        shoulder = points["LEFT_SHOULDER"]
+        torso = dist((hip.x * aspect, hip.y),
+                     (shoulder.x * aspect, shoulder.y))
+        span = abs(points["LEFT_HIP"].x - points["RIGHT_HIP"].x) * aspect
+        scale = max(span, limits.get("scale_torsos", 0.) * torso)
+        if not scale:
+            return None, "Twist scale unavailable", "unavailable"
+        base = "SHOULDER" if limits.get("center_on_shoulders") else "HIP"
+        anchor = (points["LEFT_" + base].x +
+                  points["RIGHT_" + base].x) * aspect / 2
+        if len(good) == 2:
+            for side, wrist in good.items():
+                self.bias[side].append(value - (wrist - anchor) / scale)
+            self.last_pair_time = pose.seconds
+            return value, "", "both"
+        side, wrist = next(iter(good.items()))
+        if (not self.bias[side] or self.last_pair_time is None
+                or pose.seconds - self.last_pair_time >
+                limits.get("single_wrist_calibration_seconds", 3.0)):
+            return None, "Show both wrists briefly to calibrate Russian Twist", "uncalibrated"
+        proxy = (wrist - anchor) / scale + median(self.bias[side])
+        return proxy, "", "single_" + side.lower()
+
+
 @dataclass(frozen=True)
 class CompletedCycle:
     exercise: str
