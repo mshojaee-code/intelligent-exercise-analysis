@@ -37,8 +37,9 @@ class Snapshot:
 
 
 class Session:
-    def __init__(self, classifier, pose_settings, display_settings, *, bar_y=None):
+    def __init__(self, classifier, pose_settings, display_settings, *, bar_y=None, allow_fallback=True):
         self.classifier = classifier
+        self.allow_fallback = allow_fallback
         self.visibility = pose_settings["min_visibility"]
         self.ema = AngleEMA(pose_settings["ema_alpha"], pose_settings["ema_max_gap_seconds"])
         self.motion_ema = AngleEMA(pose_settings["ema_alpha"], pose_settings["ema_max_gap_seconds"])
@@ -63,7 +64,8 @@ class Session:
             raise ValueError("Session has ended")
         raw = extract(pose, self.visibility)
         smooth = self.ema.update(raw)
-        rf_quality, prediction = predict_if_ready(self.classifier, pose, raw, self.visibility)
+        rf_quality, prediction = predict_if_ready(self.classifier, pose, raw, self.visibility,
+                                                 allow_fallback=self.allow_fallback)
         upright = horizontal_torso(projected(pose, aspect, self.visibility)) is False
         decision = self.controls.update(pose.seconds, prediction, upright=upright)
         motion_left = self.motion_ema.update(motion_angles(pose, aspect, self.visibility))
