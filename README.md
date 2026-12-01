@@ -47,6 +47,35 @@ its path. Use `--output DIR` to change the directory, or `--headless` to process
 without a window. The app reads the pose asset and classifier from disk and
 requires no network at runtime. [CSV fields and example](docs/session_reporting.md)
 
+### Automatic recognition: required angles and counting
+
+The Random Forest uses **all five LEFT-side raw angles** (shoulder, elbow, hip,
+knee, ankle) to distinguish *any* of the five exercises. Its input requires
+reliably visible LEFT shoulder, elbow, wrist, hip, knee and ankle landmarks.
+In automatic mode, a missing, low-visibility, off-frame or geometrically
+unmeasurable input blocks the RF call; the video overlays the missing angles
+and affected joints. Automatic recognition becomes `Unknown`, and no
+repetition progresses until recognition and the exercise-specific counting
+measurements are valid again. Prolonged gaps reset incomplete cycles, not
+completed totals.
+
+If all five angles are present but the RF confidence or vote consensus is
+insufficient, the interface instead shows **EXERCISE NOT CONFIRMED** and the
+actual recognition reason. Visibility alone cannot guarantee an accurate
+classification: camera perspective, feature distribution and the current
+model's thresholds can also cause mistakes. Manual exercise selection remains
+available and uses the existing exercise-specific counting requirements.
+For testing recognition, run without `--manual`:
+
+```bash
+python run.py --video /path/to/exercise.mp4
+python run.py --webcam 0
+```
+
+The large number on the dashboard is **TOTAL CYCLES** (regardless of form
+quality). The optional GOOD/ BAD / UNASSESSABLE form feedback has not been
+changed as part of this recognition/counting update.
+
 ### Validate local recordings on Ubuntu
 
 After setup, check the laptop and run a two-mode headless evaluation from a

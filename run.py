@@ -22,6 +22,7 @@ def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=
     session = Session(Classifier.load(bundle), settings, config("display"), bar_y=bar_y)
     session.controls.select(manual)
     help_open = False
+    last_rf_issue = None
     title = "Exercise analysis"
     try:
         with ExitStack() as resources:
@@ -39,6 +40,14 @@ def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=
                 pose = estimator.estimate(frame)
                 height, width = frame.bgr.shape[:2]
                 state = session.step(pose, width / height)
+                issue = (state.input_quality.feedback if state.decision.mode == "Auto"
+                         and state.input_quality is not None and not state.input_quality.ready else None)
+                if issue != last_rf_issue:
+                    if issue:
+                        print(f"[{state.elapsed:.2f}s] RF input blocked; counting paused: {issue}")
+                    elif last_rf_issue is not None:
+                        print(f"[{state.elapsed:.2f}s] RF input warning cleared")
+                    last_rf_issue = issue
                 if on_frame is not None:
                     on_frame(state)
                 if headless:

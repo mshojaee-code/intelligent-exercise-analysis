@@ -13,6 +13,7 @@ import cv2
 
 from exercise_analysis.capture.video import open_frames
 from exercise_analysis.features.joint_angles import extract
+from exercise_analysis.classification.input_quality import predict_if_ready
 from exercise_analysis.pose.mediapipe_adapter import DEFAULT_FACE, PoseEstimator
 from exercise_analysis.ui.skeleton import draw_skeleton
 from exercise_analysis.form.geometry import horizontal_torso, motion_angles, projected
@@ -46,12 +47,12 @@ def render(frame, pose, raw, smooth, visibility, *, recognition=False, counting=
     return canvas
 
 
-def draw_recognition(canvas, width, prediction, decision, exercises):
+def draw_recognition(canvas, width, prediction, decision, exercises, quality=None):
     score = "--" if prediction.missing_input else f"{prediction.top_score:.2f}"
     lines = [
         f"{decision.mode}   |   {decision.active}",
         f"Frame: {prediction.exercise or 'Unknown'}   Score: {score}",
-        decision.reason,
+        ("Missing RF: " + ", ".join(quality.missing_angles)) if quality is not None and not quality.ready else decision.reason,
         "A  Automatic      Q/Esc  Quit",
         "   ".join(f"{i+1} {name}" for i, name in enumerate(exercises[:3])),
         "   ".join(f"{i+4} {name}" for i, name in enumerate(exercises[3:])),
@@ -129,11 +130,11 @@ def main():
                 smooth = ema.update(raw)
                 canvas = render(frame, pose, raw, smooth, visibility, recognition=args.recognize, counting=args.count, form=args.form)
                 if args.recognize:
-                    prediction = classifier.predict_scored(raw)
+                    quality, prediction = predict_if_ready(classifier, pose, raw, visibility)
                     h, w = frame.bgr.shape[:2]
                     upright = horizontal_torso(projected(pose, w / h, visibility)) is False
                     decision = controls.update(frame.seconds, prediction, upright=upright)
-                    draw_recognition(canvas, frame.bgr.shape[1], prediction, decision, exercises)
+                    draw_recognition(canvas, frame.bgr.shape[1], prediction, decision, exercises, quality)
                     raw_counts[prediction.exercise or "Unknown"] += 1
                     active_counts[decision.active] += 1
                     transitions += previous_active is not None and previous_active != decision.active

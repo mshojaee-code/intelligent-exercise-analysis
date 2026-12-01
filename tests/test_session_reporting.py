@@ -86,6 +86,28 @@ class SessionTests(unittest.TestCase):
         self.assertEqual([rows[1][k] for k in ("total_cycles", "good", "bad", "unassessable")], ["3", "1", "1", "1"])
         self.assertEqual(sum(int(r["total_cycles"]) for r in rows), switched.completed)
 
+    def test_auto_missing_classifier_angle_pauses_count_and_explains_why(self):
+        classifier = Mock(predict_scored=Mock(
+            return_value=Prediction("Push-up", {"Push-up": .92}, .92, .6)))
+        session = Session(classifier, dict(config("pose"), ema_alpha=1), config("display"))
+        for t in (.1, .2, .3):
+            pose, _ = frame("Push-up", 165, t)
+            state = session.step(pose, 1)
+        self.assertEqual(state.decision.active, "Push-up")
+        self.assertEqual(classifier.predict_scored.call_count, 3)
+        missing, _ = frame("Push-up", 90, .4)
+        missing.landmarks.pop("LEFT_WRIST")
+        blocked = session.step(missing, 1)
+        self.assertEqual(blocked.decision.active, "Unknown")
+        self.assertFalse(blocked.decision.features_valid)
+        self.assertEqual(blocked.input_quality.missing_angles, ("Elbow",))
+        self.assertIn("Missing RF angles: Elbow", blocked.feedback)
+        self.assertIn("LEFT", blocked.feedback)
+        self.assertIsNone(blocked.count.event)
+        self.assertEqual(blocked.completed, 0)
+        classifier.predict_scored.assert_called()
+        self.assertEqual(classifier.predict_scored.call_count, 3)
+
     def test_incomplete_accounting_rejected_before_writing(self):
         self.session.counter.totals["Squat"] += 1
         with self.assertRaisesRegex(ValueError, "Incomplete accounting for Squat"):
