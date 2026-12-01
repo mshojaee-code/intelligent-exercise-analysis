@@ -96,6 +96,37 @@ blocked. For a live preview, omit `--headless`. A full local-video evaluation
 with known exercise labels and counted repetitions remains necessary before
 calling the fallback an accuracy improvement.
 
+### Push-up rep timing: corroborated opposite-elbow extension
+
+A side-view push-up can have one elbow obscured by the other arm. The right
+elbow may appear stuck at ~140 degrees even when the real arm returns to a
+fully extended position, delaying the counter's original 155-degree finish
+threshold. **Only for Push-up**, the counter now permits the measured other
+elbow to confirm the *end* of an already-started repetition after three
+consecutive frames spanning at least 0.03 seconds at >=155 degrees.
+It still requires the originally selected side to establish an extended start,
+descend through the configured thresholds, enter the return phase and show
+some recovery. The opposite elbow must itself be visible and satisfy the
+original side-view measurement checks; no angle is invented.
+
+The counting side remains unchanged to avoid resetting the partially
+completed movement. The result records which elbow confirmed the endpoint,
+and the form-assessment extension metric uses the verified endpoint instead
+of the obscured arm. Squat, Pull-up, Jumping Jack, Russian Twist and all
+existing score thresholds are unchanged.
+
+Run the known push-up clip and save a detailed trace:
+
+```bash
+python run.py --video "recordings/demo/شناـسوعدی.mp4" --headless --trace-csv sessions/pushup_after.csv
+```
+
+The trace includes original RF angle columns for backward compatibility
+and new `motion_elbow_left`, `motion_elbow_right`,
+`motion_elbow_selected`, `completion_side`, `completion_angle` columns
+from the actual smoothed counting measurements. Validate the event times
+against the video before assuming the inferred count is correct.
+
 ### V3 demo-quality grading with RIGHT-side landmarks
 
 A counted repetition is not automatically a GOOD repetition. The form
