@@ -309,20 +309,24 @@ class SessionCounter:
                 if start is not None:
                     completion_side, completion_angle = current_side, value
                     self.reset_alternate()
-                elif self.active == "Push-up" and machine.phase == "Returning" and alternate is not None:
-                    # An occluded primary elbow can remain around 130-145 deg
-                    # even when the arm has fully extended. Only allow the
-                    # *measured* other elbow to finish an already observed
-                    # start -> bend -> return, never to start a new rep.
+                elif (self.active in ("Push-up", "Pull-up")
+                      and machine.phase == "Returning" and alternate is not None):
+                    # An occluded elbow may appear bent when the participant
+                    # actually returns to the top/hang. The real opposite arm
+                    # can CORROBORATE the end after a completed descent/peak
+                    # and a visible partial recovery of the original arm.
+                    # Never start or reach the peak on alternate evidence.
                     other_side = "LEFT" if current_side == "RIGHT" else "RIGHT"
                     opposite, opposite_warning = measurement(
-                        "Push-up", pose, alternate.angles, self.config, self.visibility,
+                        self.active, pose, alternate.angles, self.config, self.visibility,
                         aspect, side=other_side)
-                    limits = self.config["Push-up"]
+                    limits = self.config[self.active]
+                    recovery = (limits["depart_deg"] if self.active == "Pull-up"
+                                else limits["peak_deg"])
                     qualifying = (
                         not opposite_warning and opposite is not None
                         and opposite + EPSILON >= limits["start_deg"]
-                        and value + EPSILON >= limits["peak_deg"]
+                        and value + EPSILON >= recovery
                     )
                     if qualifying:
                         if self.alternate_started is None:
@@ -336,7 +340,7 @@ class SessionCounter:
                             start = machine.started
                             # Equivalent to the regular flexion endpoint, but
                             # with *independent confirmed* extension evidence.
-                            machine.phase, machine.started, machine.progress = "Extended", now, 0.
+                            machine.phase, machine.started, machine.progress = FLEXION[self.active][0], now, 0.
                             completion_side, completion_angle = other_side, opposite
                             self.reset_alternate()
                     else:
