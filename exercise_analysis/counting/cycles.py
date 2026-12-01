@@ -136,8 +136,15 @@ def measurement(exercise, pose, angles, config, visibility, aspect, *, side="LEF
             span = abs(shoulder[0] - other_shoulder[0])
         else:
             return None, "Need both hips or shoulders to confirm side view"
-        if span > config["max_side_hip_width_over_torso"] * torso:
-            return None, "Use a side view"
+        width_limit = config["max_side_hip_width_over_torso"]
+        if exercise == "Pull-up":
+            # Bar exercises can be viewed front-on. Keep a finite body-width
+            # sanity check, but do not apply the squat/push-up side-view rule.
+            width_limit = config["Pull-up"].get("max_frontal_hip_width_over_torso",
+                                                 width_limit)
+        if span > width_limit * torso:
+            return None, ("Keep full pull-up body and grip visible" if exercise == "Pull-up"
+                          else "Use a side view")
 
         if exercise == "Push-up" and not horizontal_torso(
                 {"LEFT_HIP": hip, "LEFT_SHOULDER": shoulder}):
