@@ -11,6 +11,11 @@ from exercise_analysis.form.geometry import horizontal_torso
 
 # Arithmetic tolerance for inclusive boundaries in degrees or normalized widths.
 EPSILON = 1e-9
+# Require several consecutive, correctly viewed frames before allowing the
+# other elbow to confirm the top of a push-up. This is completion-only: the
+# selected elbow must still establish the start, descent and bottom.
+PUSHUP_ALTERNATE_FRAMES = 3
+PUSHUP_ALTERNATE_SECONDS = .03
 
 
 FLEXION = {
@@ -198,6 +203,8 @@ class CountState:
     event: CompletedCycle | None
     cycle_started: float | None = None
     side: str = "LEFT"
+    completion_side: str | None = None
+    completion_angle: float | None = None
 
 
 class SessionCounter:
@@ -225,20 +232,30 @@ class SessionCounter:
         self.last_valid = self.last_time = -float("inf")
         self.candidate_since = 0.
         self.measure_side = None
+        self.alternate_started = None
+        self.alternate_frames = 0
 
-    def update(self, decision: Decision, pose: PoseFrame, smooth: AngleFrame, aspect: float, *, side="LEFT") -> CountState:
+    def reset_alternate(self):
+        self.alternate_started = None
+        self.alternate_frames = 0
+
+    def update(self, decision: Decision, pose: PoseFrame, smooth: AngleFrame, aspect: float,
+               *, side="LEFT", alternate: AngleFrame | None = None) -> CountState:
         now = pose.seconds
         if side not in ("LEFT", "RIGHT"):
             raise ValueError("side must be LEFT or RIGHT")
-        if not isfinite(now) or now <= self.last_time or smooth.seconds != now:
+        if (not isfinite(now) or now <= self.last_time or smooth.seconds != now
+                or (alternate is not None and alternate.seconds != now)):
             raise ValueError("Counting needs synchronized, strictly increasing timestamps")
         self.last_time = now
         if self.mode != decision.mode:
             self.active = self.candidate = None
             self.mode = decision.mode
+            self.reset_alternate()
         if self.active and now - self.last_valid > self.config["max_gap_seconds"]:
             self.machines[self.active].reset()
             self.active = self.measure_side = None
+            self.reset_alternate()
         name = decision.active
         warning = ""
         if name == "Unknown":
@@ -253,6 +270,7 @@ class SessionCounter:
                 self.active, self.candidate = name, None
                 self.machines[name].reset()
                 self.measure_side = None
+                self.reset_alternate()
         else:
             self.candidate = None
 
@@ -264,8 +282,10 @@ class SessionCounter:
         current_side = side if self.active in FLEXION else "LEFT"
         if self.measure_side is not None and current_side != self.measure_side:
             machine.reset()
+            self.reset_alternate()
         self.measure_side = current_side
         event = None
+        completion_side = completion_angle = None
         if not warning:
             value, warning = measurement(self.active, pose, smooth.angles, self.config,
                                          self.visibility, aspect, side=current_side)
@@ -273,7 +293,49 @@ class SessionCounter:
                 self.last_valid = now
                 start = machine.observe(value, now)
                 if start is not None:
+                    completion_side, completion_angle = current_side, value
+                    self.reset_alternate()
+                elif self.active == "Push-up" and machine.phase == "Returning" and alternate is not None:
+                    # An occluded primary elbow can remain around 130-145 deg
+                    # even when the arm has fully extended. Only allow the
+                    # *measured* other elbow to finish an already observed
+                    # start -> bend -> return, never to start a new rep.
+                    other_side = "LEFT" if current_side == "RIGHT" else "RIGHT"
+                    opposite, opposite_warning = measurement(
+                        "Push-up", pose, alternate.angles, self.config, self.visibility,
+                        aspect, side=other_side)
+                    limits = self.config["Push-up"]
+                    qualifying = (
+                        not opposite_warning and opposite is not None
+                        and opposite + EPSILON >= limits["start_deg"]
+                        and value + EPSILON >= limits["peak_deg"]
+                    )
+                    if qualifying:
+                        if self.alternate_started is None:
+                            self.alternate_started = now
+                            self.alternate_frames = 0
+                        self.alternate_frames += 1
+                        if (self.alternate_frames >= PUSHUP_ALTERNATE_FRAMES
+                                and now - self.alternate_started + EPSILON >= PUSHUP_ALTERNATE_SECONDS
+                                and machine.started is not None
+                                and now - machine.started + EPSILON >= machine.min_duration):
+                            start = machine.started
+                            # Equivalent to the regular flexion endpoint, but
+                            # with *independent confirmed* extension evidence.
+                            machine.phase, machine.started, machine.progress = "Extended", now, 0.
+                            completion_side, completion_angle = other_side, opposite
+                            self.reset_alternate()
+                    else:
+                        self.reset_alternate()
+                else:
+                    self.reset_alternate()
+                if start is not None:
                     self.totals[self.active] += 1
                     event = CompletedCycle(self.active, self.totals[self.active], start, now)
+            else:
+                self.reset_alternate()
+        else:
+            self.reset_alternate()
         return CountState(self.active, machine.phase, machine.progress, self.totals[self.active],
-                          warning, event, machine.started, current_side)
+                          warning, event, machine.started, current_side,
+                          completion_side, completion_angle)

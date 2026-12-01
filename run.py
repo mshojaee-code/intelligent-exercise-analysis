@@ -37,7 +37,9 @@ def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=
                 keys = ("time", "rf_raw", "rf_score", "view_supported", "filtered_class",
                         "filtered_support", "decision", "decision_reason", "count_exercise",
                         "count_phase", "count_side", "knee", "elbow", "count_warning",
-                        "total_cycles", "right_substitutions")
+                        "total_cycles", "right_substitutions",
+                        "motion_elbow_left", "motion_elbow_right",
+                        "motion_elbow_selected", "completion_side", "completion_angle")
                 writer = csv.DictWriter(output_file, fieldnames=keys)
                 writer.writeheader()
             estimator = resources.enter_context(PoseEstimator(model, settings["detection_confidence"],
@@ -87,6 +89,23 @@ def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=
                         "count_warning": state.count.warning,
                         "total_cycles": state.completed,
                         "right_substitutions": "|".join(state.input_quality.replaced_angles),
+                        "motion_elbow_left": ("" if state.motion_left is None or
+                                                state.motion_left.Elbow_Angle is None else
+                                               f"{state.motion_left.Elbow_Angle:.2f}"),
+                        "motion_elbow_right": ("" if state.motion_right is None or
+                                                 state.motion_right.Elbow_Angle is None else
+                                                f"{state.motion_right.Elbow_Angle:.2f}"),
+                        "motion_elbow_selected": (
+                            "" if state.count.exercise != "Push-up" else
+                            ("" if (state.motion_right if state.count.side == "RIGHT"
+                                    else state.motion_left) is None else
+                             f"{(state.motion_right if state.count.side == 'RIGHT'
+                                    else state.motion_left).Elbow_Angle:.2f}"
+                             if (state.motion_right if state.count.side == "RIGHT"
+                                 else state.motion_left).Elbow_Angle is not None else "")),
+                        "completion_side": state.count.completion_side or "",
+                        "completion_angle": ("" if state.count.completion_angle is None else
+                                             f"{state.count.completion_angle:.2f}"),
                     })
                 if on_frame is not None:
                     on_frame(state)
