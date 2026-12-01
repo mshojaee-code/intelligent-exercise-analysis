@@ -91,6 +91,42 @@ blocked. For a live preview, omit `--headless`. A full local-video evaluation
 with known exercise labels and counted repetitions remains necessary before
 calling the fallback an accuracy improvement.
 
+### V2 automatic recognition: geometry and repetition continuity
+
+V2 keeps the original LEFT/RIGHT feature fallback and the shipped random
+forest. The model still outputs a **raw probability for each frame**. In
+automatic mode only, an additional geometry check rejects candidate labels
+that conflict with the camera view and the exercise's required joints:
+horizontal torso for push-ups; side-view knee movement for squats; overhead
+grip for pull-ups; frontal bilateral measurements for jumping jacks and twists.
+The remaining class scores are normalized **only for temporal voting**;
+these are not new calibrated RF probabilities. A compatible class also needs
+at least 0.12 of the forest's *original* probability before becoming a vote.
+If no class is supported, it abstains rather than inventing a prediction.
+
+A confirmed exercise is held through brief uncertain RF frames (up to
+1.15 seconds while its counting geometry is still measurable), and a
+different exercise must maintain support for 0.8 seconds before a switch
+during a resting phase. In-progress cycles resist brief class flicker,
+but they are never allowed to advance with missing joints, and real changes
+of camera view or sustained loss of recognition can still release the class.
+All counting thresholds and manual-mode behavior remain unchanged.
+
+**Quick demo and optional diagnostic export:**
+
+```bash
+python run.py --video recordings/demo/6525519-hd_1080_1920_30fps.mp4
+python run.py --video recordings/demo/6525519-hd_1080_1920_30fps.mp4 --headless --trace-csv sessions/squat_auto_trace.csv
+```
+
+The `--trace-csv` file records each timestamp, original Random Forest label
+and confidence, view-compatible exercises, class used for voting, stabilized
+active exercise, count phase, measurement side, total cycles and fallback
+angles. A test failure on a real clip can now be localized to classification,
+geometry, continuity or counting. **Synthetic regression tests do not establish
+real-video accuracy**: use the same video in Auto and `--manual Squat` modes
+and compare both against the annotated two full squats.
+
 ### Validate local recordings on Ubuntu
 
 After setup, check the laptop and run a two-mode headless evaluation from a
