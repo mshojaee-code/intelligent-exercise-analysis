@@ -6,7 +6,7 @@ from math import dist, isfinite
 from exercise_analysis.confidence.recognition import Decision
 from exercise_analysis.features.joint_angles import AngleFrame
 from exercise_analysis.pose import PoseFrame
-from exercise_analysis.form.geometry import horizontal_torso
+from exercise_analysis.form.geometry import horizontal_torso, twist_geometry
 
 
 # Arithmetic tolerance for inclusive boundaries in degrees or normalized widths.
@@ -189,14 +189,23 @@ def measurement(exercise, pose, angles, config, visibility, aspect, *, side="LEF
     hip_span = abs(hip[0] - points["RIGHT_HIP"][0])
     if not torso:
         return None, "Torso not measurable"
-    if hip_span < config["min_front_hip_width_over_torso"] * torso:
-        return None, "Use a front view"
     limits = config[exercise]
+    minimum_view_span = (limits.get("min_hip_width_torsos",
+                                   config["min_front_hip_width_over_torso"])
+                         if exercise == "Russian Twist" else config["min_front_hip_width_over_torso"])
+    if hip_span < minimum_view_span * torso:
+        return None, "Use a front or oblique view with both hips visible"
     left, right = points["LEFT_WRIST"], points["RIGHT_WRIST"]
     if exercise == "Russian Twist":
-        if dist(left, right) > limits["max_hand_span"] * hip_span:
+        geometry = twist_geometry(
+            points, limits.get("scale_torsos", 0.),
+            bool(limits.get("center_on_shoulders", 0)))
+        if geometry is None:
+            return None, "Twist hand and torso geometry unavailable"
+        offset, hand_gap, hand_gap_torso = geometry
+        if (hand_gap > limits["max_hand_span"]
+                or hand_gap_torso > limits.get("max_hand_gap_torsos", float("inf"))):
             return None, "Keep hands together"
-        offset = (left[0] + right[0] - hip[0] - points["RIGHT_HIP"][0]) / (2 * hip_span)
         return offset, ""
     span = abs(points["LEFT_ANKLE"][0] - points["RIGHT_ANKLE"][0]) / hip_span
     arm_gate = (min(shoulder[1], points["RIGHT_SHOULDER"][1]) + min(hip[1], points["RIGHT_HIP"][1])) / 2
