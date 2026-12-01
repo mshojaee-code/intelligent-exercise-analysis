@@ -72,8 +72,13 @@ Completed cycle totals are preserved.
 
 The dashboard reports the exact angles substituted from the RIGHT, the
 exercise decision, counting warnings, and the total completed cycles.
-Right-counted flexion cycles are included in totals but are marked
-UNASSESSABLE for optional form grading, rather than fabricating a GOOD grade.
+For Squat, Push-up and Pull-up, form evaluation now also uses the chosen
+reliable anatomical side: real RIGHT landmarks can replace obscured LEFT ones.
+This enables genuine GOOD/BAD results on right-counted cycles, using the same
+lightweight demo rules and independent coverage checks. If either side is not
+measurable enough, the result stays UNASSESSABLE; no joints are fabricated.
+Jumping Jack and Russian Twist still require their genuinely bilateral
+measurements for both counting and form.
 
 **Compare the same recorded clip using both modes**, with automatic
 recognition (do not pass `--manual`):
@@ -90,6 +95,28 @@ messages to compare counted cycles and how often the RF feature vector was
 blocked. For a live preview, omit `--headless`. A full local-video evaluation
 with known exercise labels and counted repetitions remains necessary before
 calling the fallback an accuracy improvement.
+
+### V3 demo-quality grading with RIGHT-side landmarks
+
+A counted repetition is not automatically a GOOD repetition. The form
+assessor now evaluates Squat, Push-up and Pull-up with actual RIGHT-side
+landmarks whenever the selected counting side is RIGHT or when the LEFT-side
+form landmarks are incomplete and a complete RIGHT-side alternative exists.
+The LEFT-trained forest is unchanged; form metrics use actual projected
+joint geometry and a side-matched knee/elbow input. The system reports
+GOOD, BAD or UNASSESSABLE based on the same form rules and minimum
+observations, irrespective of the selected side. The optional right-side
+substitution is recorded in the per-cycle assessment evidence.
+
+This is a pragmatic **university demo** heuristic, not a medical or
+biomechanical-quality score. For frontal movements requiring simultaneous
+left/right widths or hand motion, one limb cannot replace two separate limbs.
+
+Run the same video in Auto mode and check GOOD/BAD/UNASSESSABLE totals:
+
+```bash
+python run.py --video recordings/demo/squat.mp4
+```
 
 ### V2 automatic recognition: geometry and repetition continuity
 

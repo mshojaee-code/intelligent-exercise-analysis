@@ -107,7 +107,8 @@ class Session:
                     side = old_side
         motion = motion_right if side == "RIGHT" else motion_left
         count = self.counter.update(decision, pose, motion, aspect, side=side)
-        result = self.assessor.update(count, pose, motion, aspect)
+        result = self.assessor.update(count, pose, motion, aspect,
+                                      motion_left=motion_left, motion_right=motion_right)
         if count.event != (result.cycle if result else None):
             raise ValueError("Incomplete session: cycle and quality events differ")
         if self.start is None:

@@ -3,9 +3,9 @@ from collections import Counter
 from dataclasses import dataclass
 from math import atan2, degrees, dist, isfinite
 
-from exercise_analysis.counting.cycles import CompletedCycle
+from exercise_analysis.counting.cycles import CompletedCycle, FLEXION
 from exercise_analysis.form.twist import TwistEvidence
-from exercise_analysis.form.geometry import internal, projected, thigh_inclination
+from exercise_analysis.form.geometry import internal, projected, thigh_inclination, motion_angles
 
 
 @dataclass(frozen=True)
@@ -59,6 +59,51 @@ LIMITATIONS = {
     "Jumping Jack": "Front view; overhead reach uses a conservative eye-to-shoulder head estimate.",
     "Russian Twist": "Monocular shoulder-pelvis yaw and seated posture are proxies; foot contact force is unavailable.",
 }
+
+
+# All measurements are explicitly sided; never manufacture a hidden joint
+# by copying the opposite limb. Existing LEFT-based form rules can instead
+# consume valid RIGHT points under equivalent names when the view permits.
+FORM_SIDE_JOINTS = {
+    "Squat": ("SHOULDER", "HIP", "KNEE", "ANKLE"),
+    "Push-up": ("SHOULDER", "HIP", "ELBOW", "WRIST", "KNEE", "ANKLE", "FOOT_INDEX"),
+    "Pull-up": ("SHOULDER", "HIP", "ELBOW", "WRIST"),
+}
+
+
+def form_side_points(points, side):
+    """Use one anatomically consistent side with legacy LEFT form-rule names.
+
+    Swap labels, not x/y coordinates. This works for either camera-facing
+    side without reflecting the image, and preserves optional heel/toe data.
+    """
+    if side == "LEFT":
+        return points
+    if side != "RIGHT":
+        raise ValueError("side must be LEFT or RIGHT")
+    swapped = {}
+    for key, point in points.items():
+        if key.startswith("LEFT_"):
+            key = "RIGHT_" + key[5:]
+        elif key.startswith("RIGHT_"):
+            key = "LEFT_" + key[6:]
+        swapped[key] = point
+    return swapped
+
+
+def preferred_form_side(points, exercise, count_side):
+    """Prefer the counter's reliable side, or a more complete other side."""
+    if exercise not in FORM_SIDE_JOINTS:
+        return "LEFT"
+    if count_side not in ("LEFT", "RIGHT"):
+        raise ValueError("Unknown measurement side")
+    required = FORM_SIDE_JOINTS[exercise]
+    other = "RIGHT" if count_side == "LEFT" else "LEFT"
+    primary = sum(count_side + "_" + joint in points for joint in required)
+    alternate = sum(other + "_" + joint in points for joint in required)
+    # Only switch for an entirely measurable substitute; a partially visible
+    # alternate would lose the counting-side evidence.
+    return other if alternate == len(required) and alternate > primary else count_side
 
 
 def overhead(points, shoulder_y, wrist_y, margin):
@@ -217,6 +262,7 @@ class FormAssessor:
         self.key = key
         self.frames = self.valid = 0
         self.right_fallback_seen = False
+        self.form_side = None
         self.metrics = {}
         self.start_heel = self.start_hip_x = None
         self.twist = TwistEvidence()
@@ -234,7 +280,8 @@ class FormAssessor:
         threshold = self.cfg[key]
         return value <= threshold + 1e-9 if rule.bound == "at_most" else value >= threshold - 1e-9
 
-    def observe(self, state, pose, angles, aspect, started):
+    def observe(self, state, pose, angles, aspect, started, *,
+                motion_left=None, motion_right=None):
         self.frames += 1
         if state.warning:
             self.twist.filtered = None
@@ -249,19 +296,61 @@ class FormAssessor:
                 metric.previous = None
             self.feedback, self.until = state.warning, 0.
             return
-        points = projected(pose, aspect, self.visibility)
+        raw_points = projected(pose, aspect, self.visibility)
+        side = preferred_form_side(raw_points, state.exercise, getattr(state, "side", "LEFT"))
+        points = form_side_points(raw_points, side) if state.exercise in FLEXION else raw_points
+        if self.form_side is not None and side != self.form_side:
+            # Consecutive-pair evidence cannot be formed from two different
+            # limbs. A change of form side cannot silently create a peak.
+            for metric in self.metrics.values():
+                metric.previous = None
+            self.start_heel = self.start_hip_x = None
+        self.form_side = side
+        self.right_fallback_seen |= side == "RIGHT"
+        if state.exercise in FLEXION:
+            chosen = (motion_right if side == "RIGHT" else motion_left)
+            if chosen is None:
+                # Direct FormAssessor callers (unit tests/pose demo) may not
+                # provide both independently smoothed streams.
+                chosen = motion_angles(pose, aspect, self.visibility, side=side)
+                if side == getattr(state, "side", "LEFT"):
+                    chosen = None
+            if chosen is not None:
+                angles = chosen.angles
+
+        mandatory = {
+            "Squat": ("LEFT_HIP", "LEFT_SHOULDER", "LEFT_KNEE", "LEFT_ANKLE"),
+            "Push-up": ("LEFT_HIP", "LEFT_SHOULDER", "LEFT_ELBOW", "LEFT_WRIST"),
+            "Pull-up": ("LEFT_HIP", "LEFT_SHOULDER", "LEFT_ELBOW", "LEFT_WRIST"),
+            "Jumping Jack": ("LEFT_HIP", "LEFT_SHOULDER", "RIGHT_HIP", "RIGHT_SHOULDER",
+                            "LEFT_WRIST", "RIGHT_WRIST", "LEFT_ANKLE", "RIGHT_ANKLE"),
+            "Russian Twist": ("LEFT_HIP", "LEFT_SHOULDER", "RIGHT_HIP",
+                              "LEFT_WRIST", "RIGHT_WRIST"),
+        }[state.exercise]
+        if any(name not in points for name in mandatory):
+            self.feedback = "Form needs visible joint geometry on either side"
+            for metric in self.metrics.values():
+                metric.previous = None
+            return
         endpoint = state.event is not None or pose.seconds == started
         if pose.seconds == started:
             self.start_heel = points.get("LEFT_HEEL")
         values = samples(state, points, angles, self.cfg, self.start_heel, endpoint)
         valid_view = True
-        if state.exercise in ("Squat", "Push-up", "Pull-up"):
-            # Check near-side projection independently of the more permissive counter.
+        if state.exercise in FLEXION:
             shoulder, hip = points["LEFT_SHOULDER"], points["LEFT_HIP"]
-            right = points.get("RIGHT_SHOULDER")
+            opposite_shoulder = points.get("RIGHT_SHOULDER")
+            opposite_hip = points.get("RIGHT_HIP")
             limit = self.cfg["max_side_width_over_torso"] * dist(shoulder, hip)
-            valid_view = (right is not None and abs(shoulder[0]-right[0]) <= limit
-                          and abs(hip[0]-points["RIGHT_HIP"][0]) <= limit)
+            if side == "LEFT":
+                # Keep the original quality view check unchanged when we can.
+                valid_view = (opposite_shoulder is not None and opposite_hip is not None
+                              and abs(shoulder[0]-opposite_shoulder[0]) <= limit
+                              and abs(hip[0]-opposite_hip[0]) <= limit)
+            else:
+                # Counter already checked the same-side torso and side view.
+                # A hidden opposite hip must not block RIGHT form assessment.
+                valid_view = True
         if state.exercise == "Pull-up":
             # In the start/return hang the chin must be clearly below the supplied bar.
             chin = pose.chin_y
@@ -309,14 +398,8 @@ class FormAssessor:
 
     def verdict(self, event):
         name = event.exercise
-        # The requested V1 change only guarantees counting. Do not silently
-        # grade a right-side substitute using left-side form measurements.
-        if self.right_fallback_seen:
-            return Assessment(
-                event, "UNASSESSABLE", [], [], ["right_side_fallback"],
-                "Counted using RIGHT side; form not assessed",
-                {"frames": self.frames, "valid_frames": self.valid,
-                 "right_side_fallback": True}, LIMITATIONS[name])
+        # Right-side measurements now use the same exercise rules. A RIGHT
+        # fallback is recorded as provenance, not automatically disqualified.
         satisfied, failed, unavailable = [], [], []
         essential_failed, essential_missing = [], []
         rules = RULES[name]
@@ -341,7 +424,9 @@ class FormAssessor:
                 if rule.essential:
                     essential_failed.append(rule)
         evidence = {key: metric.evidence() for key, metric in self.metrics.items()}
-        evidence.update(frames=self.frames, valid_frames=self.valid)
+        evidence.update(frames=self.frames, valid_frames=self.valid,
+                        right_side_fallback=self.right_fallback_seen,
+                        measurement_side=self.form_side)
         if self.valid < self.cfg["min_valid_frames"] or self.valid < self.cfg["min_coverage"] * self.frames:
             unavailable.append("cycle_coverage")
             status, feedback = "UNASSESSABLE", "Insufficient reliable cycle coverage"
@@ -362,7 +447,8 @@ class FormAssessor:
             status, feedback = "GOOD", "Protocol targets met"
         return Assessment(event, status, satisfied, failed, unavailable, feedback, evidence, LIMITATIONS[name])
 
-    def update(self, state, pose, smooth, aspect):
+    def update(self, state, pose, smooth, aspect, *,
+               motion_left=None, motion_right=None):
         event = state.event
         name = state.exercise
         if event and event.number <= sum(self.totals[name].values()):
@@ -374,24 +460,17 @@ class FormAssessor:
         if key is None:
             self.feedback = state.warning or "Find start posture"
             return None
-        if getattr(state, "side", "LEFT") == "RIGHT" and name in ("Squat", "Push-up", "Pull-up"):
-            self.right_fallback_seen = True
-            self.frames += 1
-            self.feedback = "RIGHT-side counting fallback (form not assessed)"
-        else:
-            self.observe(state, pose, smooth.angles, aspect, started)
+        self.observe(state, pose, smooth.angles, aspect, started,
+                     motion_left=motion_left, motion_right=motion_right)
         if not event:
             return None
         result = self.verdict(event)
         self.totals[name][result.status] += 1
         self.last[name] = result
-        # Reuse the return posture once as the next cycle's first observation.
+        # The return posture can seed the next repetition.
         self.reset((name, pose.seconds))
-        if getattr(state, "side", "LEFT") == "RIGHT" and name in ("Squat", "Push-up", "Pull-up"):
-            self.right_fallback_seen = True
-            self.frames += 1
-        else:
-            self.observe(state, pose, smooth.angles, aspect, pose.seconds)
+        self.observe(state, pose, smooth.angles, aspect, pose.seconds,
+                     motion_left=motion_left, motion_right=motion_right)
         self.feedback = result.feedback
         self.until = pose.seconds + self.cfg["feedback_hold_seconds"]
         return result
