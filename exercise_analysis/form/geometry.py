@@ -42,6 +42,35 @@ def motion_angles(pose, aspect, visibility, *, side="LEFT"):
     return AngleFrame(pose.seconds, Angles(None, elbow, None, knee, None))
 
 
+def twist_geometry(points, min_torso_scale=0., center_on_shoulders=False):
+    """Body-relative horizontal wrist displacement and separation.
+
+    A slanted camera compresses apparent hip width and shifts the pelvis
+    behind the hands. Anchoring the hand midpoint at the shoulder midpoint
+    and using a minimum torso-based denominator makes the signed excursion
+    usable in an oblique seated demo. Strict protocol stays hip-anchored.
+    All points are independently observed, never synthesized.
+    """
+    required = ("LEFT_HIP", "RIGHT_HIP", "LEFT_SHOULDER",
+                "RIGHT_SHOULDER", "LEFT_WRIST", "RIGHT_WRIST")
+    if any(key not in points for key in required):
+        return None
+    hip = points["LEFT_HIP"]
+    shoulder = points["LEFT_SHOULDER"]
+    torso = hypot(hip[0] - shoulder[0], hip[1] - shoulder[1])
+    hip_span = abs(hip[0] - points["RIGHT_HIP"][0])
+    denominator = max(hip_span, min_torso_scale * torso)
+    if not denominator:
+        return None
+    anchor = ("SHOULDER" if center_on_shoulders else "HIP")
+    center = (points["LEFT_" + anchor][0] + points["RIGHT_" + anchor][0]) / 2
+    wrist_mid = (points["LEFT_WRIST"][0] + points["RIGHT_WRIST"][0]) / 2
+    gap = hypot(points["LEFT_WRIST"][0] - points["RIGHT_WRIST"][0],
+                points["LEFT_WRIST"][1] - points["RIGHT_WRIST"][1])
+    return ((wrist_mid - center) / denominator,
+            gap / denominator, gap / torso if torso else float("inf"))
+
+
 def thigh_inclination(hip, knee):
     if hip == knee:
         return None
