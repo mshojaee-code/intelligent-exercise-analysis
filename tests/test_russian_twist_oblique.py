@@ -125,6 +125,31 @@ class RussianTwistObliqueTests(unittest.TestCase):
         self.assertIn("seated_support",outcomes["strict"].failed)
         self.assertIn("seated_support",outcomes["demo"].satisfied)
 
+    def test_explicit_2d_proxy_if_world_yaw_unavailable_not_faked(self):
+        counter=SessionCounter(config("counting"),.5)
+        assessor=FormAssessor(config("form_demo"),.5)
+        result=None
+        for i,shift in enumerate((0,.85,.85,.85,0,-.85,-.85,-.85,0),1):
+            t=i*.05
+            pose,a=oblique_pose(t,shift,raised=True,yaw=0)
+            # World shoulder transverse span unavailable; retain all real
+            # 3D body joints for the independent knee and lean requirements.
+            for limb in ("LEFT","RIGHT"):
+                _,y,_=pose.world[limb+"_SHOULDER"]
+                pose.world[limb+"_SHOULDER"]=(0,y,.10)
+            delta=.06 if shift>0 else -.06 if shift<0 else 0
+            for key in ("LEFT_SHOULDER","RIGHT_SHOULDER",
+                        "LEFT_WRIST","RIGHT_WRIST"):
+                p=pose.landmarks[key]
+                pose.landmarks[key]=Landmark(p.x+delta,p.y,1)
+            state=counter.update(Decision("Russian Twist","Manual","",True),pose,a,1)
+            result=assessor.update(state,pose,a,1) or result
+        self.assertEqual(counter.totals["Russian Twist"],1)
+        self.assertEqual(result.status,"GOOD")
+        self.assertEqual(result.evidence["twist_rotation_source"],
+                         "projected_shoulder_shift_proxy")
+        self.assertIn("not spinal yaw", result.limitation)
+
     def test_arm_only_twist_fails_rotation_despite_completing_count(self):
         counter=SessionCounter(config("counting"),.5)
         assessor=FormAssessor(config("form_demo"),.5)
