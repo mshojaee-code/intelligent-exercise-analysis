@@ -5,14 +5,19 @@ Forest confidence displayed to the user remains the original uncalibrated
 single-frame confidence. Conditional probabilities here only drive voting.
 """
 from dataclasses import dataclass
-from math import isfinite
+from math import hypot, isfinite
 
 from exercise_analysis.classification.prediction import Prediction
 from exercise_analysis.confidence.recognition import Decision
 from exercise_analysis.counting.cycles import FLEXION, measurement
+from exercise_analysis.form.geometry import internal
 
 
 MIN_RAW_SUPPORT = .12
+# Of the five trained classes, Russian Twist is the seated feet-forward one.
+# Once this exact geometry is verified, accept smaller but still positive RF
+# support; the original RF probabilities remain displayed and unmodified.
+SEATED_TWIST_MIN_RAW_SUPPORT = .02
 UNKNOWN_BRIDGE_SECONDS = 1.15
 CHALLENGER_SECONDS = .80
 MAX_MOVING_LOCK_SECONDS = 3.0
@@ -30,8 +35,48 @@ class GeometricEvidence:
     plausible: tuple[str, ...]
 
 
-def _plausible(name, pose, side, aspect, visibility, movement_angle=None):
+def seated_twist_geometry(pose, aspect, visibility):
+    """Check a real bent-knee, feet-forward seated V-sit; no class label input.
+
+    A vertical upper body by itself resembles a squat to a frame RF. The
+    ankle/knee displacement and bent knee distinguish a seated Russian
+    Twist from an upright or deep squat, without needing ground contact.
+    Require one complete independently measured leg, not invented joints.
+    """
+    for side in ("LEFT", "RIGHT"):
+        keys = (side + "_SHOULDER", side + "_HIP",
+                side + "_KNEE", side + "_ANKLE")
+        if any(key not in pose.landmarks for key in keys):
+            continue
+        shoulder, hip, knee, ankle = [pose.landmarks[key] for key in keys]
+        if any(not p.reliable(visibility) or
+               not 0 <= p.x <= 1 or not 0 <= p.y <= 1
+               for p in (shoulder, hip, knee, ankle)):
+            continue
+        a = (shoulder.x * aspect, shoulder.y)
+        h = (hip.x * aspect, hip.y)
+        k = (knee.x * aspect, knee.y)
+        f = (ankle.x * aspect, ankle.y)
+        torso = hypot(h[0] - a[0], h[1] - a[1])
+        bend = internal(h, k, f)
+        if torso and bend is not None and bend <= 165 and (
+            abs(k[1] - h[1]) <= 1.0 * torso
+            and min(k[1] - h[1], f[1] - h[1]) >= -0.65 * torso
+            and (max(abs(k[0] - h[0]), abs(f[0] - h[0])) >= .29 * torso)
+            and abs(f[1] - h[1]) <= 1.50 * torso
+        ):
+            return True
+    return False
+
+
+def _plausible(name, pose, side, aspect, visibility, movement_angle=None,
+               *, seated=False):
     """Additional physical checks beyond the counter's view prerequisites."""
+    if name == "Russian Twist":
+        return seated
+    if name == "Squat" and seated:
+        # A visible, bent-knee feet-forward V-sit is not a standing squat.
+        return False
     if name not in ("Squat", "Pull-up"):
         return True
     shoulder = pose.landmarks.get(side + "_SHOULDER")
@@ -82,6 +127,7 @@ def condition_on_geometry(prediction, pose, left, right, aspect, visibility,
     """
     if prediction.missing_input or not prediction.scores:
         return GeometricEvidence(prediction, (), ())
+    seated = seated_twist_geometry(pose, aspect, visibility)
     valid = []
     for name in prediction.scores:
         if name in FLEXION:
@@ -92,11 +138,16 @@ def condition_on_geometry(prediction, pose, left, right, aspect, visibility,
             value, error = measurement(
                 name, pose, angles.angles, counting_config, visibility, aspect, side=side)
             if value is not None and not error and _plausible(
-                    name, pose, side, aspect, visibility, value):
+                    name, pose, side, aspect, visibility, value, seated=seated):
                 valid.append(name)
                 break
-    supported = {name: max(0., prediction.scores[name])
-                 for name in valid if prediction.scores[name] >= raw_support}
+    supported = {
+        name: max(0., prediction.scores[name])
+        for name in valid
+        if prediction.scores[name] >= (
+            min(raw_support, SEATED_TWIST_MIN_RAW_SUPPORT)
+            if name == "Russian Twist" and seated else raw_support)
+    }
     if not supported:
         # Keep a nonmissing RF frame, but do not feed a class vote.
         return GeometricEvidence(

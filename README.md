@@ -96,6 +96,63 @@ blocked. For a live preview, omit `--headless`. A full local-video evaluation
 with known exercise labels and counted repetitions remains necessary before
 calling the fallback an accuracy improvement.
 
+### Russian Twist: three-quarter webcam recognition, count and demo quality
+
+A real 11.36-second, 3840×2160, 25 FPS exercise clip showed a seated athlete
+rotating a medicine ball with feet raised. The prior application reported
+`Squat` for all 11.24 tracked seconds and zero repetitions, even while the
+raw RF classified several frames as Russian Twist. This was a **pipeline
+problem**: the squat pose remained eligible, while an oblique twist with
+closely projected hips and hands spread around a ball failed the old narrow
+front-view/hand-spacing prerequisites.
+
+The new Russian Twist pipeline:
+
+- The geometry-conditioned AUTO classifier now looks for a *real measured*
+  bent knee, knee near hip height and a foot extending in front of the hip
+  (in either leg). When verified, a seated V-sit is not a valid ordinary
+  Squat. Russian Twist can receive geometry-conditioned votes with lower
+  **positive** RF probability than other classes. The original Random
+  Forest, probabilities and its weights are not changed. Without reliable
+  seated geometry or real wrist/hip/shoulder points, no twist is fabricated.
+- A three-quarter view can be used if both hips and both wrists are reliably
+  visible. Counting uses the horizontal midpoint of the two REAL wrists
+  relative to the midpoint of the REAL shoulders, with a torso-based
+  normalization floor rather than dividing by a very narrow apparent hip
+  width. It still requires a sequential
+  **center → one side → opposite side → center** cycle; returning only to
+  the first side is not counted. Widely separated hands are rejected.
+- The demo quality scorer uses that *same* geometry and permits a controlled
+  feet-raised V-sit (provided knees are bent and feet remain reasonably
+  stable). It still evaluates actual bilateral torso rotation, hand reach
+  to both sides, an observable start/return center and adequate frame
+  coverage. Arm-only movement can still earn BAD.
+- When 3D world rotation is unobservable, the demo scorer may use **measured
+  2D lateral shoulder displacement** as an explicitly flagged, limited
+  proxy. That is NOT actual spinal rotation. Strict form scoring retains
+  the earlier world-landmark requirements and seated-leg protocol.
+- `--trace-csv` now records `seated_twist_geometry`,
+  `twist_hand_offset`, `twist_measurement_warning` and
+  `twist_rotation_source`, alongside the existing timestamped
+  classification, count and form results.
+
+Run the same video in AUTO and MANUAL to separate recognition failures
+from count/form failures:
+
+```bash
+git pull origin main
+python run.py --video recordings/demo/russian_twist.mp4
+python run.py --video recordings/demo/russian_twist.mp4 --headless --trace-csv sessions/twist_auto_after.csv
+python run.py --video recordings/demo/russian_twist.mp4 --manual "Russian Twist" --headless --trace-csv sessions/twist_manual_after.csv
+```
+
+As with the other movements, CI checks synthetic geometry and state
+transitions, **not real MediaPipe accuracy on this uploaded clip**.
+Counts and GOOD/BAD results must be compared to the person actually moving
+in the recording and then, separately, on the professor's live webcam.
+Avoid tuning the rules to force a preselected count or make every repetition
+GOOD.
+
 ### Pull-up frontal/side recovery: counting and demo form scoring
 
 The classroom clip `pull_up.mp4` contains front-view and side-view segments,
