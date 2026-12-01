@@ -532,7 +532,12 @@ class FormAssessor:
                                             and self.pull_proxy_seen else
                                             "calibrated_chin" if name == "Pull-up"
                                             and self.bar_y is not None else
-                                            "unavailable" if name == "Pull-up" else None))
+                                            "unavailable" if name == "Pull-up" else None),
+                        twist_rotation_source=(
+                            "projected_shoulder_shift_proxy" if self.twist.used_2d
+                            else "world_shoulder_vs_pelvis"
+                            if self.twist.neutral is not None else "unavailable"
+                        ) if name == "Russian Twist" else None)
         if self.valid < self.cfg["min_valid_frames"] or self.valid < self.cfg["min_coverage"] * self.frames:
             unavailable.append("cycle_coverage")
             status, feedback = "UNASSESSABLE", "Insufficient reliable cycle coverage"
@@ -559,6 +564,11 @@ class FormAssessor:
                           "this does not verify chin crossing the physical bar.")
         else:
             limitation = LIMITATIONS[name]
+        if name == "Russian Twist" and self.twist.used_2d:
+            limitation += (" DEMO ONLY: lateral shoulder displacement was used as a "
+                           "2D proxy where 3D rotation was unavailable; not spinal yaw.")
+            if status == "GOOD":
+                feedback = "Demo shoulder-shift proxy passed"
         return Assessment(event, status, satisfied, failed, unavailable, feedback, evidence, limitation)
 
     def update(self, state, pose, smooth, aspect, *,
