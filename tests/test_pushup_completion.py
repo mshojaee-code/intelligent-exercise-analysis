@@ -111,6 +111,44 @@ class AlternativeElbowCompletionTests(unittest.TestCase):
         self.assertEqual(state.phase, "Returning")
         self.assertEqual(self.counter.totals["Push-up"], 0)
 
+    def test_session_auto_uses_alternate_elbow_without_changing_the_count_side(self):
+        from unittest.mock import Mock, patch
+        from exercise_analysis.classification.prediction import Prediction
+        from exercise_analysis.pose import PoseFrame
+        from exercise_analysis.session import Session
+
+        prediction = Prediction("Push-up", {"Push-up": .93, "Squat": .02,
+                              "Pull-up": .02, "Jumping Jack": .02,
+                              "Russian Twist": .01}, .93, .91)
+        session = Session(Mock(predict_scored=Mock(return_value=prediction)),
+                          dict(config("pose"), ema_alpha=1.), config("display"))
+        trace = ((170, 170), (170, 170), (170, 170), (170, 170),
+                 (135, 120), (110, 110), (140, 140),
+                 (142, 175), (141, 175), (140, 176))
+
+        def extract_motion(pose, aspect, visibility, *, side="LEFT"):
+            index = round(pose.seconds / .05) - 1
+            right, left = trace[index]
+            return motion(pose.seconds, elbow=left if side == "LEFT" else right)
+
+        states = []
+        with patch("exercise_analysis.session.motion_angles", side_effect=extract_motion):
+            for i, (right, left) in enumerate(trace, 1):
+                t = round(i * .05, 3)
+                pose = exercise_frame("Push-up", t, right)
+                pose.landmarks["NOSE"] = Landmark(.12, .48, 1.)
+                if i < 8:
+                    point = pose.landmarks["LEFT_ELBOW"]
+                    pose.landmarks["LEFT_ELBOW"] = Landmark(point.x, point.y, .1)
+                states.append(session.step(PoseFrame(t, pose.landmarks), 1.))
+        last = states[-1]
+        self.assertEqual(last.decision.active, "Push-up")
+        self.assertEqual(last.count.side, "RIGHT")
+        self.assertEqual(last.count.completion_side, "LEFT")
+        self.assertEqual(last.completed, 1)
+        self.assertEqual(sum(last.quality.values()), 1)
+        self.assertTrue(all(x.completed == 0 for x in states[:-1]))
+
     def test_squat_unchanged_even_when_alternate_angle_provided(self):
         for degree in (170, 140, 110, 140, 170):
             state, _ = self.step(degree, 175, name="Squat", side="LEFT")
