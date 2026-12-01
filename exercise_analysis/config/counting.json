@@ -6,7 +6,7 @@
   "min_front_hip_width_over_torso": 0.30,
   "Squat": {"acquire_deg": 150, "start_deg": 160, "depart_deg": 145, "peak_deg": 135},
   "Push-up": {"start_deg": 155, "depart_deg": 140, "peak_deg": 125},
-  "Pull-up": {"start_deg": 150, "depart_deg": 135, "peak_deg": 115, "grip_below_shoulder_torsos": 0.12},
+  "Pull-up": {"start_deg": 150, "depart_deg": 135, "peak_deg": 115, "grip_below_shoulder_torsos": 0.12, "max_frontal_hip_width_over_torso": 1.4},
   "Jumping Jack": {"closed_span": 1.4, "open_span": 1.7},
   "Russian Twist": {"center_span": 0.35, "side_span": 0.9, "max_hand_span": 1.0}
 }
