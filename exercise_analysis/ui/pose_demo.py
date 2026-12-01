@@ -52,7 +52,9 @@ def draw_recognition(canvas, width, prediction, decision, exercises, quality=Non
     lines = [
         f"{decision.mode}   |   {decision.active}",
         f"Frame: {prediction.exercise or 'Unknown'}   Score: {score}",
-        ("Missing RF: " + ", ".join(quality.missing_angles)) if quality is not None and not quality.ready else decision.reason,
+        ("Missing RF: " + ", ".join(quality.missing_angles) if quality is not None and not quality.ready
+         else "RIGHT fallback: " + ", ".join(quality.replaced_angles) if quality is not None and quality.fallback_used
+         else decision.reason),
         "A  Automatic      Q/Esc  Quit",
         "   ".join(f"{i+1} {name}" for i, name in enumerate(exercises[:3])),
         "   ".join(f"{i+4} {name}" for i, name in enumerate(exercises[3:])),
@@ -109,6 +111,7 @@ def main():
                 counting_file = args.counting_config or config_dir.joinpath("counting.json")
                 counting_settings = json.loads(counting_file.read_text())
                 motion_ema = AngleEMA(settings["ema_alpha"], settings["ema_max_gap_seconds"])
+                motion_ema_right = AngleEMA(settings["ema_alpha"], settings["ema_max_gap_seconds"])
                 counter = SessionCounter(counting_settings, visibility)
                 if args.form:
                     from exercise_analysis.form.assessment import FormAssessor
@@ -141,8 +144,16 @@ def main():
                     previous_active = decision.active
                     if args.count:
                         height, width = frame.bgr.shape[:2]
-                        motion = motion_ema.update(motion_angles(pose, width / height, visibility))
-                        state = counter.update(decision, pose, motion, width / height)
+                        motion_left = motion_ema.update(motion_angles(pose, width / height, visibility))
+                        motion_right = motion_ema_right.update(
+                            motion_angles(pose, width / height, visibility, side="RIGHT"))
+                        side = "LEFT"
+                        if decision.active in ("Squat", "Push-up", "Pull-up"):
+                            feature = "Knee" if decision.active == "Squat" else "Elbow"
+                            if quality.source_for.get(feature) == "RIGHT":
+                                side = "RIGHT"
+                        motion = motion_right if side == "RIGHT" else motion_left
+                        state = counter.update(decision, pose, motion, width / height, side=side)
                         lines = (f"{state.exercise or 'Unknown'}   Cycles: {state.total}",
                                  f"{state.phase}   {state.progress:.0%}", state.warning)
                         for i, text in enumerate(lines):
