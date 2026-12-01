@@ -52,6 +52,17 @@ class PullupDemoRecoveryTests(unittest.TestCase):
         self.assertIsNone(value)
         self.assertEqual(warning, "Need visible overhead grip")
 
+    def test_frontal_hip_width_passes_only_pullup_view_gate(self):
+        pose, a = exercise_pose(.1, 165, frontal=True)
+        pose.landmarks["RIGHT_HIP"] = Landmark(.70, .55, 1)
+        pull, pull_warning = measurement("Pull-up", pose, a.angles,
+                                          config("counting"), .5, 1)
+        squat, squat_warning = measurement("Squat", pose, a.angles,
+                                            config("counting"), .5, 1)
+        self.assertIsNotNone(pull, pull_warning)
+        self.assertIsNone(squat)
+        self.assertEqual(squat_warning, "Use a side view")
+
     def test_unmistakable_overhead_suspension_is_not_squat(self):
         pose, _ = exercise_pose(.1, 165, frontal=True)
         a = AngleFrame(.1, Angles(None, 165, None, 170, None))
