@@ -5,7 +5,7 @@ from math import atan2, degrees, dist, isfinite
 
 from exercise_analysis.counting.cycles import CompletedCycle, FLEXION
 from exercise_analysis.form.twist import TwistEvidence
-from exercise_analysis.form.geometry import internal, projected, thigh_inclination, motion_angles
+from exercise_analysis.form.geometry import internal, projected, thigh_inclination, motion_angles, twist_geometry
 
 
 @dataclass(frozen=True)
@@ -222,11 +222,20 @@ def samples(state, points, angles, cfg, start_heel, endpoint):
             if endpoint:
                 values["jack_closed_hip_widths"] = feet
         else:
-            offset = (left[0]+right[0]-hip[0]-points["RIGHT_HIP"][0])/(2*span)
-            values.update(twist_right_reach=offset, twist_left_reach=-offset,
-                          twist_hand_gap_hip_widths=dist(left, right)/span)
-            if endpoint:
-                values["twist_center_hip_widths"] = abs(offset)
+            geometry = twist_geometry(
+                points, cfg.get("twist_geometry_torso_scale", 0.),
+                bool(cfg.get("twist_center_on_shoulders", 0)))
+            if geometry is None:
+                values.update(twist_right_reach=None, twist_left_reach=None,
+                              twist_hand_gap_hip_widths=None)
+                if endpoint:
+                    values["twist_center_hip_widths"] = None
+            else:
+                offset, gap, _ = geometry
+                values.update(twist_right_reach=offset, twist_left_reach=-offset,
+                              twist_hand_gap_hip_widths=gap)
+                if endpoint:
+                    values["twist_center_hip_widths"] = abs(offset)
     return values
 
 
