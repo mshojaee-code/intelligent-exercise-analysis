@@ -11,14 +11,14 @@ from exercise_analysis.features.joint_angles import Angles, RawAngleFrame, extra
 from exercise_analysis.pose import PoseFrame
 
 ANGLE_JOINTS = {
-    "Shoulder": ("HIP", "SHOULDER", "ELBOW"),
-    "Elbow": ("SHOULDER", "ELBOW", "WRIST"),
-    "Hip": ("SHOULDER", "HIP", "KNEE"),
-    "Knee": ("HIP", "KNEE", "ANKLE"),
-    "Ankle": ("KNEE", "ANKLE"),  # The second ray is a fixed vertical reference.
+    "Shoulder": ("LEFT_HIP", "LEFT_SHOULDER", "LEFT_ELBOW"),
+    "Elbow": ("LEFT_SHOULDER", "LEFT_ELBOW", "LEFT_WRIST"),
+    "Hip": ("LEFT_SHOULDER", "LEFT_HIP", "LEFT_KNEE"),
+    "Knee": ("LEFT_HIP", "LEFT_KNEE", "LEFT_ANKLE"),
+    "Ankle": ("LEFT_KNEE", "LEFT_ANKLE"),  # Final ray is a vertical reference.
 }
-REQUIRED_JOINTS = tuple("LEFT_" + name for name in
-                        dict.fromkeys(joint for joints in ANGLE_JOINTS.values() for joint in joints))
+REQUIRED_JOINTS = tuple(dict.fromkeys(
+    joint for joints in ANGLE_JOINTS.values() for joint in joints))
 FRAME_MARGIN = .015
 
 
@@ -65,14 +65,11 @@ class InputQuality:
 
     @property
     def action_text(self) -> str:
-        if not self.fallback_allowed and not self.ready:
-            if self.full_body:
-                return "RIGHT fallback disabled or LEFT side leaves frame; show LEFT joints"
-            return "Show whole body (head to feet) and keep joints inside frame"
         if self.unreliable_joints:
             names = ", ".join(joint.removeprefix("LEFT_").replace("_", " ")
                               for joint in self.unreliable_joints)
-            return "Show LEFT joints: " + names
+            hint = " (show full body in frame)" if not self.fallback_allowed else ""
+            return "Show LEFT joints: " + names + hint
         return "Angles unclear - separate joints / adjust camera"
 
     @property
@@ -96,7 +93,7 @@ def inspect_input(pose: PoseFrame, raw: RawAngleFrame, min_visibility: float, *,
     unreliable = tuple(name for name in REQUIRED_JOINTS
                        if not _joint_ok(pose, name, min_visibility))
     missing_left = {name for name, value in zip(ANGLE_JOINTS, raw.angles, strict=True)
-                    if value is None or any("LEFT_" + part in unreliable for part in ANGLE_JOINTS[name])}
+                    if value is None or any(part in unreliable for part in ANGLE_JOINTS[name])}
     framed = full_body_evidence(pose, min_visibility) if missing_left else False
 
     # A left point whose estimate actually leaves the frame is evidence of
@@ -114,7 +111,7 @@ def inspect_input(pose: PoseFrame, raw: RawAngleFrame, min_visibility: float, *,
     if allow_right:
         right_invalid = {
             name for name, parts in ANGLE_JOINTS.items()
-            if any(not _joint_ok(pose, "RIGHT_" + part, min_visibility) for part in parts)
+            if any(not _joint_ok(pose, part.replace("LEFT_", "RIGHT_"), min_visibility) for part in parts)
         }
 
     chosen, sources, replaced, missing = [], [], [], []
