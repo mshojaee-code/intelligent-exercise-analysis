@@ -42,6 +42,7 @@ class Session:
         self.visibility = pose_settings["min_visibility"]
         self.ema = AngleEMA(pose_settings["ema_alpha"], pose_settings["ema_max_gap_seconds"])
         self.motion_ema = AngleEMA(pose_settings["ema_alpha"], pose_settings["ema_max_gap_seconds"])
+        self.motion_ema_right = AngleEMA(pose_settings["ema_alpha"], pose_settings["ema_max_gap_seconds"])
         self.exercises = config("baseline")["exercises"]
         self.controls = Recognition(self.exercises, **config("recognition"))
         counting = config("counting")
@@ -65,8 +66,16 @@ class Session:
         rf_quality, prediction = predict_if_ready(self.classifier, pose, raw, self.visibility)
         upright = horizontal_torso(projected(pose, aspect, self.visibility)) is False
         decision = self.controls.update(pose.seconds, prediction, upright=upright)
-        motion = self.motion_ema.update(motion_angles(pose, aspect, self.visibility))
-        count = self.counter.update(decision, pose, motion, aspect)
+        motion_left = self.motion_ema.update(motion_angles(pose, aspect, self.visibility))
+        motion_right = self.motion_ema_right.update(
+            motion_angles(pose, aspect, self.visibility, side="RIGHT"))
+        side = "LEFT"
+        if decision.active in ("Squat", "Push-up", "Pull-up"):
+            angle_name = "Knee" if decision.active == "Squat" else "Elbow"
+            if rf_quality.source_for.get(angle_name) == "RIGHT":
+                side = "RIGHT"
+        motion = motion_right if side == "RIGHT" else motion_left
+        count = self.counter.update(decision, pose, motion, aspect, side=side)
         result = self.assessor.update(count, pose, motion, aspect)
         if count.event != (result.cycle if result else None):
             raise ValueError("Incomplete session: cycle and quality events differ")
@@ -98,7 +107,7 @@ class Session:
                 self.cue, self.cue_since, self.cue_context = cue, pose.seconds, context
             feedback = self.cue
         quality = sum(self.assessor.totals.values(), Counter())
-        return Snapshot(pose.seconds - self.start, prediction, decision, count, smooth.angles,
+        return Snapshot(pose.seconds - self.start, prediction, decision, count, rf_quality.features.angles,
                         sum(self.counter.totals.values()), quality, feedback, self.last, highlight, tracking,
                         rf_quality)
 
