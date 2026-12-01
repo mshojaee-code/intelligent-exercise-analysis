@@ -24,7 +24,7 @@ class DemoProfileTests(unittest.TestCase):
             ("Push-up", "push_alignment_deg", 162),
             ("Pull-up", "pull_max_swing_torsos", .58),
             ("Jumping Jack", "jack_open_hip_widths", 1.9),
-            ("Russian Twist", "twist_rotation_deg", 12),
+            ("Russian Twist", "twist_right_rotation_deg", 12),
         )
         for name, key, observed in examples:
             rule = next(rule for rule in RULES[name] if rule.key == key)
@@ -38,7 +38,7 @@ class DemoProfileTests(unittest.TestCase):
             ("Push-up", "push_flex_deg", 145),
             ("Pull-up", "pull_max_swing_torsos", .9),
             ("Jumping Jack", "jack_open_hip_widths", 1.5),
-            ("Russian Twist", "twist_rotation_deg", 4),
+            ("Russian Twist", "twist_right_rotation_deg", 4),
         )
         for name, key, observed in examples:
             rule = next(rule for rule in RULES[name] if rule.key == key)
