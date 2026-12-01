@@ -8,7 +8,8 @@ from uuid import uuid4
 from exercise_analysis.classification.prediction import Prediction
 from exercise_analysis.classification.input_quality import InputQuality, predict_if_ready
 from exercise_analysis.confidence.recognition import Decision, Recognition
-from exercise_analysis.counting.cycles import CountState, SessionCounter
+from exercise_analysis.confidence.auto_tracking import CycleAwareTracker, condition_on_geometry
+from exercise_analysis.counting.cycles import CountState, SessionCounter, measurement, FLEXION
 from exercise_analysis.features.joint_angles import Angles, extract
 from exercise_analysis.form.assessment import Assessment, FormAssessor
 from exercise_analysis.form.geometry import horizontal_torso, motion_angles, projected
@@ -34,6 +35,9 @@ class Snapshot:
     highlight: bool
     tracking: bool
     input_quality: InputQuality | None = None
+    geometry_compatible: tuple[str, ...] = ()
+    filtered_label: str | None = None
+    filtered_score: float | None = None
 
 
 class Session:
@@ -46,6 +50,7 @@ class Session:
         self.motion_ema_right = AngleEMA(pose_settings["ema_alpha"], pose_settings["ema_max_gap_seconds"])
         self.exercises = config("baseline")["exercises"]
         self.controls = Recognition(self.exercises, **config("recognition"))
+        self.auto_tracker = CycleAwareTracker()
         counting = config("counting")
         self.counter = SessionCounter(counting, self.visibility)
         self.assessor = FormAssessor(config("form"), self.visibility, bar_y=bar_y)
@@ -63,19 +68,41 @@ class Session:
         if self.report:
             raise ValueError("Session has ended")
         raw = extract(pose, self.visibility)
-        smooth = self.ema.update(raw)
+        self.ema.update(raw)
         rf_quality, prediction = predict_if_ready(self.classifier, pose, raw, self.visibility,
-                                                 allow_fallback=self.allow_fallback)
-        upright = horizontal_torso(projected(pose, aspect, self.visibility)) is False
-        decision = self.controls.update(pose.seconds, prediction, upright=upright)
+                                                  allow_fallback=self.allow_fallback)
         motion_left = self.motion_ema.update(motion_angles(pose, aspect, self.visibility))
         motion_right = self.motion_ema_right.update(
             motion_angles(pose, aspect, self.visibility, side="RIGHT"))
+        supported = ()
+        conditioned = prediction
+        if self.controls.manual is None and not prediction.missing_input:
+            geom = condition_on_geometry(prediction, pose, motion_left, motion_right,
+                                         aspect, self.visibility, self.counter.config)
+            supported, conditioned = geom.compatible, geom.prediction
+        upright = horizontal_torso(projected(pose, aspect, self.visibility)) is False
+        proposed = self.controls.update(pose.seconds, conditioned, upright=upright)
+        phase = (self.counter.machines[self.counter.active].phase
+                 if self.counter.active else "Find start")
+        decision = self.auto_tracker.update(proposed, pose.seconds,
+                                            compatible=supported, phase=phase)
         side = "LEFT"
-        if decision.active in ("Squat", "Push-up", "Pull-up"):
-            angle_name = "Knee" if decision.active == "Squat" else "Elbow"
-            if rf_quality.source_for.get(angle_name) == "RIGHT":
+        if decision.active in FLEXION:
+            feature = "Knee" if decision.active == "Squat" else "Elbow"
+            if rf_quality.source_for.get(feature) == "RIGHT":
                 side = "RIGHT"
+            # During a repetition, favor the *same* measurement side even if
+            # both sides become available. Crossing sides can fake a peak.
+            if (self.counter.active == decision.active and
+                    self.counter.measure_side in ("LEFT", "RIGHT") and
+                    phase not in ("Find start", "Standing", "Extended", "Hanging")):
+                old_side = self.counter.measure_side
+                old_angles = motion_right if old_side == "RIGHT" else motion_left
+                value, _ = measurement(decision.active, pose, old_angles.angles,
+                                       self.counter.config, self.visibility, aspect,
+                                       side=old_side)
+                if value is not None:
+                    side = old_side
         motion = motion_right if side == "RIGHT" else motion_left
         count = self.counter.update(decision, pose, motion, aspect, side=side)
         result = self.assessor.update(count, pose, motion, aspect)
@@ -111,7 +138,7 @@ class Session:
         quality = sum(self.assessor.totals.values(), Counter())
         return Snapshot(pose.seconds - self.start, prediction, decision, count, rf_quality.features.angles,
                         sum(self.counter.totals.values()), quality, feedback, self.last, highlight, tracking,
-                        rf_quality)
+                        rf_quality, supported, conditioned.exercise, conditioned.top_score)
 
     def finish(self, directory, partial=False):
         if self.report is None:
