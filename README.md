@@ -116,8 +116,15 @@ All counting thresholds and manual-mode behavior remain unchanged.
 
 ```bash
 python run.py --video recordings/demo/6525519-hd_1080_1920_30fps.mp4
+python run.py --video recordings/demo/6525519-hd_1080_1920_30fps.mp4 --legacy-auto --headless --trace-csv sessions/squat_legacy.csv
 python run.py --video recordings/demo/6525519-hd_1080_1920_30fps.mp4 --headless --trace-csv sessions/squat_auto_trace.csv
 ```
+
+The `--legacy-auto` option disables the V2 geometry-conditioned votes and
+cycle-aware hold **without disabling RIGHT-side angle backup**, providing a
+proper comparison to PR #19. The older `--left-only` switch independently
+disables angle backup while retaining V2 recognition unless used together
+with `--legacy-auto`.
 
 The `--trace-csv` file records each timestamp, original Random Forest label
 and confidence, view-compatible exercises, class used for voting, stabilized
