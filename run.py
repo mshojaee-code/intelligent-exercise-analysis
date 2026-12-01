@@ -15,11 +15,12 @@ from exercise_analysis.session import Session, config
 from exercise_analysis.ui.dashboard import render
 
 
-def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=None, bar_y=None, face_model=DEFAULT_FACE):
+def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=None, bar_y=None, face_model=DEFAULT_FACE, allow_fallback=True):
     if not headless and sys.platform.startswith("linux") and not os.getenv("DISPLAY"):
         raise ValueError("Open the dashboard in a desktop session or use --headless")
     settings = config("pose")
-    session = Session(Classifier.load(bundle), settings, config("display"), bar_y=bar_y)
+    session = Session(Classifier.load(bundle), settings, config("display"), bar_y=bar_y,
+                      allow_fallback=allow_fallback)
     session.controls.select(manual)
     help_open = False
     last_rf_issue = None
@@ -40,13 +41,17 @@ def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=
                 pose = estimator.estimate(frame)
                 height, width = frame.bgr.shape[:2]
                 state = session.step(pose, width / height)
-                issue = (state.input_quality.feedback if state.decision.mode == "Auto"
-                         and state.input_quality is not None and not state.input_quality.ready else None)
+                issue = None
+                if state.decision.mode == "Auto" and state.input_quality is not None:
+                    if not state.input_quality.ready:
+                        issue = state.input_quality.feedback
+                    elif state.input_quality.fallback_used:
+                        issue = "RIGHT backup for RF angles: " + ", ".join(state.input_quality.replaced_angles)
                 if issue != last_rf_issue:
                     if issue:
-                        print(f"[{state.elapsed:.2f}s] RF input blocked; counting paused: {issue}")
+                        print(f"[{state.elapsed:.2f}s] RF input status: {issue}")
                     elif last_rf_issue is not None:
-                        print(f"[{state.elapsed:.2f}s] RF input warning cleared")
+                        print(f"[{state.elapsed:.2f}s] RF input restored to LEFT-only")
                     last_rf_issue = issue
                 if on_frame is not None:
                     on_frame(state)
@@ -88,6 +93,8 @@ def main():
     inputs.add_argument("--video", type=Path)
     parser.add_argument("--manual", choices=config("baseline")["exercises"])
     parser.add_argument("--headless", action="store_true")
+    parser.add_argument("--left-only", action="store_true",
+                        help="Disable RIGHT fallback for baseline A/B testing")
     parser.add_argument("--output", type=Path, default=Path("sessions"))
     parser.add_argument("--model", type=Path, default=Path("models/pose_landmarker_lite.task"))
     parser.add_argument("--bundle", type=Path, default=Path("artifacts/kaggle-frame-v1"))
@@ -96,7 +103,8 @@ def main():
     args = parser.parse_args()
     try:
         session, path = run(args.video if args.video is not None else args.webcam, args.model,
-                            args.bundle, args.output, args.manual, args.headless, bar_y=args.bar_y, face_model=args.face_model)
+                            args.bundle, args.output, args.manual, args.headless, bar_y=args.bar_y,
+                            face_model=args.face_model, allow_fallback=not args.left_only)
     except KeyboardInterrupt:
         parser.exit(130, "Session interrupted\n")
     except (OSError, ValueError, KeyError, RuntimeError, cv2.error) as error:

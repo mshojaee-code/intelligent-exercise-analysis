@@ -93,41 +93,76 @@ class Movement:
         return False
 
 
-def measurement(exercise, pose, angles, config, visibility, aspect):
-    """Project normalized landmarks into image-height units for counting geometry."""
-    required = ["LEFT_HIP", "RIGHT_HIP", "LEFT_SHOULDER"]
-    if exercise == "Squat":
-        required += ["LEFT_KNEE", "LEFT_ANKLE"]
-    elif exercise in ("Push-up", "Pull-up"):
-        required += ["LEFT_ELBOW", "LEFT_WRIST"]
-    else:
-        required += ["RIGHT_SHOULDER", "LEFT_WRIST", "RIGHT_WRIST"]
-        if exercise == "Jumping Jack":
-            required += ["LEFT_ANKLE", "RIGHT_ANKLE"]
-    points = {}
-    for key in required:
-        p = pose.landmarks.get(key)
+def measurement(exercise, pose, angles, config, visibility, aspect, *, side="LEFT"):
+    """Projected counting geometry. Flexion movements use a *single* chosen side."""
+    if side not in ("LEFT", "RIGHT"):
+        raise ValueError("side must be LEFT or RIGHT")
+
+    def get(name, *, required=True):
+        p = pose.landmarks.get(name)
         if p is None or not p.reliable(visibility) or not (0 <= p.x <= 1 and 0 <= p.y <= 1):
-            side, joint = key.split("_", 1)
-            return None, f"{side.title()} {joint.replace('_', ' ').title()} unreliable - adjust camera"
-        points[key] = (p.x * aspect, p.y)
-    hip, shoulder = points["LEFT_HIP"], points["LEFT_SHOULDER"]
-    torso = dist(hip, shoulder)
-    hip_span = abs(hip[0] - points["RIGHT_HIP"][0])
-    if torso == 0:
-        return None, "Torso not measurable"
+            if required:
+                part, joint = name.split("_", 1)
+                return None, f"{part.title()} {joint.title()} unreliable - adjust camera"
+            return None, ""
+        return (p.x * aspect, p.y), ""
+
     if exercise in FLEXION:
-        if hip_span > config["max_side_hip_width_over_torso"] * torso:
+        required = [side + "_HIP", side + "_SHOULDER"]
+        required += ([side + "_KNEE", side + "_ANKLE"] if exercise == "Squat"
+                     else [side + "_ELBOW", side + "_WRIST"])
+        points = {}
+        for name in required:
+            point, warning = get(name)
+            if warning:
+                return None, warning
+            points[name] = point
+
+        hip, shoulder = points[side + "_HIP"], points[side + "_SHOULDER"]
+        torso = dist(hip, shoulder)
+        if not torso:
+            return None, "Torso not measurable"
+        other = "LEFT" if side == "RIGHT" else "RIGHT"
+        other_hip, _ = get(other + "_HIP", required=False)
+        other_shoulder, _ = get(other + "_SHOULDER", required=False)
+        if other_hip is not None:
+            span = abs(hip[0] - other_hip[0])
+        elif other_shoulder is not None:
+            span = abs(shoulder[0] - other_shoulder[0])
+        else:
+            return None, "Need both hips or shoulders to confirm side view"
+        if span > config["max_side_hip_width_over_torso"] * torso:
             return None, "Use a side view"
-        if exercise == "Push-up" and not horizontal_torso(points):
+
+        if exercise == "Push-up" and not horizontal_torso(
+                {"LEFT_HIP": hip, "LEFT_SHOULDER": shoulder}):
             return None, "Need horizontal torso"
-        if exercise == "Pull-up" and points["LEFT_WRIST"][1] >= shoulder[1]:
+        if exercise == "Pull-up" and points[side + "_WRIST"][1] >= shoulder[1]:
             return None, "Need visible overhead grip"
         angle = angles.Knee_Angle if exercise == "Squat" else angles.Elbow_Angle
         if angle is None or not isfinite(angle):
             angle_name = "Knee" if exercise == "Squat" else "Elbow"
-            return None, f"{angle_name} angle unavailable - use a clearer side view"
+            return None, f"{side.title()} {angle_name} angle unavailable"
         return angle, ""
+
+    # Jumping Jack and Russian Twist require truly bilateral landmarks to
+    # measure width and hand position. A single opposite limb is insufficient.
+    required = ["LEFT_HIP", "RIGHT_HIP", "LEFT_SHOULDER",
+                "RIGHT_SHOULDER", "LEFT_WRIST", "RIGHT_WRIST"]
+    if exercise == "Jumping Jack":
+        required += ["LEFT_ANKLE", "RIGHT_ANKLE"]
+    points = {}
+    for key in required:
+        p, warning = get(key)
+        if warning:
+            return None, warning
+        points[key] = p
+
+    hip, shoulder = points["LEFT_HIP"], points["LEFT_SHOULDER"]
+    torso = dist(hip, shoulder)
+    hip_span = abs(hip[0] - points["RIGHT_HIP"][0])
+    if not torso:
+        return None, "Torso not measurable"
     if hip_span < config["min_front_hip_width_over_torso"] * torso:
         return None, "Use a front view"
     limits = config[exercise]
@@ -144,7 +179,6 @@ def measurement(exercise, pose, angles, config, visibility, aspect):
     if span <= limits["closed_span"] + EPSILON and min(left[1], right[1]) + EPSILON >= max(hip[1], points["RIGHT_HIP"][1]):
         return "closed", ""
     return "between", ""
-
 
 @dataclass(frozen=True)
 class CompletedCycle:
@@ -163,6 +197,7 @@ class CountState:
     warning: str
     event: CompletedCycle | None
     cycle_started: float | None = None
+    side: str = "LEFT"
 
 
 class SessionCounter:
@@ -189,9 +224,12 @@ class SessionCounter:
         self.active = self.mode = self.candidate = None
         self.last_valid = self.last_time = -float("inf")
         self.candidate_since = 0.
+        self.measure_side = None
 
-    def update(self, decision: Decision, pose: PoseFrame, smooth: AngleFrame, aspect: float) -> CountState:
+    def update(self, decision: Decision, pose: PoseFrame, smooth: AngleFrame, aspect: float, *, side="LEFT") -> CountState:
         now = pose.seconds
+        if side not in ("LEFT", "RIGHT"):
+            raise ValueError("side must be LEFT or RIGHT")
         if not isfinite(now) or now <= self.last_time or smooth.seconds != now:
             raise ValueError("Counting needs synchronized, strictly increasing timestamps")
         self.last_time = now
@@ -200,7 +238,7 @@ class SessionCounter:
             self.mode = decision.mode
         if self.active and now - self.last_valid > self.config["max_gap_seconds"]:
             self.machines[self.active].reset()
-            self.active = None
+            self.active = self.measure_side = None
         name = decision.active
         warning = ""
         if name == "Unknown":
@@ -214,16 +252,23 @@ class SessionCounter:
             else:
                 self.active, self.candidate = name, None
                 self.machines[name].reset()
+                self.measure_side = None
         else:
             self.candidate = None
 
         if not self.active:
             return CountState(None, "Find start", 0., 0, warning, None)
         machine = self.machines[self.active]
+        # Never finish a cycle using opposite-side angles from a different
+        # measurement viewpoint. Reacquire the start posture after a switch.
+        current_side = side if self.active in FLEXION else "LEFT"
+        if self.measure_side is not None and current_side != self.measure_side:
+            machine.reset()
+        self.measure_side = current_side
         event = None
         if not warning:
             value, warning = measurement(self.active, pose, smooth.angles, self.config,
-                                         self.visibility, aspect)
+                                         self.visibility, aspect, side=current_side)
             if value is not None:
                 self.last_valid = now
                 start = machine.observe(value, now)
@@ -231,4 +276,4 @@ class SessionCounter:
                     self.totals[self.active] += 1
                     event = CompletedCycle(self.active, self.totals[self.active], start, now)
         return CountState(self.active, machine.phase, machine.progress, self.totals[self.active],
-                          warning, event, machine.started)
+                          warning, event, machine.started, current_side)

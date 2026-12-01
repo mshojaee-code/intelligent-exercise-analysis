@@ -216,6 +216,7 @@ class FormAssessor:
     def reset(self, key):
         self.key = key
         self.frames = self.valid = 0
+        self.right_fallback_seen = False
         self.metrics = {}
         self.start_heel = self.start_hip_x = None
         self.twist = TwistEvidence()
@@ -308,6 +309,14 @@ class FormAssessor:
 
     def verdict(self, event):
         name = event.exercise
+        # The requested V1 change only guarantees counting. Do not silently
+        # grade a right-side substitute using left-side form measurements.
+        if self.right_fallback_seen:
+            return Assessment(
+                event, "UNASSESSABLE", [], [], ["right_side_fallback"],
+                "Counted using RIGHT side; form not assessed",
+                {"frames": self.frames, "valid_frames": self.valid,
+                 "right_side_fallback": True}, LIMITATIONS[name])
         satisfied, failed, unavailable = [], [], []
         essential_failed, essential_missing = [], []
         rules = RULES[name]
@@ -365,7 +374,12 @@ class FormAssessor:
         if key is None:
             self.feedback = state.warning or "Find start posture"
             return None
-        self.observe(state, pose, smooth.angles, aspect, started)
+        if getattr(state, "side", "LEFT") == "RIGHT" and name in ("Squat", "Push-up", "Pull-up"):
+            self.right_fallback_seen = True
+            self.frames += 1
+            self.feedback = "RIGHT-side counting fallback (form not assessed)"
+        else:
+            self.observe(state, pose, smooth.angles, aspect, started)
         if not event:
             return None
         result = self.verdict(event)
@@ -373,7 +387,11 @@ class FormAssessor:
         self.last[name] = result
         # Reuse the return posture once as the next cycle's first observation.
         self.reset((name, pose.seconds))
-        self.observe(state, pose, smooth.angles, aspect, pose.seconds)
+        if getattr(state, "side", "LEFT") == "RIGHT" and name in ("Squat", "Push-up", "Pull-up"):
+            self.right_fallback_seen = True
+            self.frames += 1
+        else:
+            self.observe(state, pose, smooth.angles, aspect, pose.seconds)
         self.feedback = result.feedback
         self.until = pose.seconds + self.cfg["feedback_hold_seconds"]
         return result

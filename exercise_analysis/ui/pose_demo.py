@@ -52,7 +52,9 @@ def draw_recognition(canvas, width, prediction, decision, exercises, quality=Non
     lines = [
         f"{decision.mode}   |   {decision.active}",
         f"Frame: {prediction.exercise or 'Unknown'}   Score: {score}",
-        ("Missing RF: " + ", ".join(quality.missing_angles)) if quality is not None and not quality.ready else decision.reason,
+        ("Missing RF: " + ", ".join(quality.missing_angles) if quality is not None and not quality.ready
+         else "RIGHT fallback: " + ", ".join(quality.replaced_angles) if quality is not None and quality.fallback_used
+         else decision.reason),
         "A  Automatic      Q/Esc  Quit",
         "   ".join(f"{i+1} {name}" for i, name in enumerate(exercises[:3])),
         "   ".join(f"{i+4} {name}" for i, name in enumerate(exercises[3:])),
@@ -72,6 +74,7 @@ def main():
     parser.add_argument("--config", type=Path, help="Override the bundled pose.json")
     parser.add_argument("--headless", action="store_true", help="Process frames without a window")
     parser.add_argument("--recognize", action="store_true", help="Enable the offline exercise classifier")
+    parser.add_argument("--left-only", action="store_true", help="Disable RIGHT fallback for A/B testing")
     parser.add_argument("--bundle", type=Path, default=Path("artifacts/kaggle-frame-v1"))
     parser.add_argument("--recognition-config", type=Path, help="Override recognition.json")
     parser.add_argument("--count", action="store_true", help="Enable recognition and count movement cycles")
@@ -109,6 +112,7 @@ def main():
                 counting_file = args.counting_config or config_dir.joinpath("counting.json")
                 counting_settings = json.loads(counting_file.read_text())
                 motion_ema = AngleEMA(settings["ema_alpha"], settings["ema_max_gap_seconds"])
+                motion_ema_right = AngleEMA(settings["ema_alpha"], settings["ema_max_gap_seconds"])
                 counter = SessionCounter(counting_settings, visibility)
                 if args.form:
                     from exercise_analysis.form.assessment import FormAssessor
@@ -130,7 +134,8 @@ def main():
                 smooth = ema.update(raw)
                 canvas = render(frame, pose, raw, smooth, visibility, recognition=args.recognize, counting=args.count, form=args.form)
                 if args.recognize:
-                    quality, prediction = predict_if_ready(classifier, pose, raw, visibility)
+                    quality, prediction = predict_if_ready(classifier, pose, raw, visibility,
+                                                           allow_fallback=not args.left_only)
                     h, w = frame.bgr.shape[:2]
                     upright = horizontal_torso(projected(pose, w / h, visibility)) is False
                     decision = controls.update(frame.seconds, prediction, upright=upright)
@@ -141,8 +146,16 @@ def main():
                     previous_active = decision.active
                     if args.count:
                         height, width = frame.bgr.shape[:2]
-                        motion = motion_ema.update(motion_angles(pose, width / height, visibility))
-                        state = counter.update(decision, pose, motion, width / height)
+                        motion_left = motion_ema.update(motion_angles(pose, width / height, visibility))
+                        motion_right = motion_ema_right.update(
+                            motion_angles(pose, width / height, visibility, side="RIGHT"))
+                        side = "LEFT"
+                        if decision.active in ("Squat", "Push-up", "Pull-up"):
+                            feature = "Knee" if decision.active == "Squat" else "Elbow"
+                            if quality.source_for.get(feature) == "RIGHT":
+                                side = "RIGHT"
+                        motion = motion_right if side == "RIGHT" else motion_left
+                        state = counter.update(decision, pose, motion, width / height, side=side)
                         lines = (f"{state.exercise or 'Unknown'}   Cycles: {state.total}",
                                  f"{state.phase}   {state.progress:.0%}", state.warning)
                         for i, text in enumerate(lines):
