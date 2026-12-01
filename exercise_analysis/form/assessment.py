@@ -336,6 +336,15 @@ class FormAssessor:
         if pose.seconds == started:
             self.start_heel = points.get("LEFT_HEEL")
         values = samples(state, points, angles, self.cfg, self.start_heel, endpoint)
+        if (state.exercise == "Push-up" and state.event is not None
+                and getattr(state, "completion_side", None) in ("LEFT", "RIGHT")
+                and state.completion_side != side
+                and state.completion_angle is not None):
+            # The counter verified that this opposite elbow really reached
+            # extension for consecutive frames in the same side-view posture.
+            # Score the endpoint from that measured angle instead of the
+            # occluded primary elbow, while retaining the other form metrics.
+            values["push_extension_deg"] = state.completion_angle
         valid_view = True
         if state.exercise in FLEXION:
             shoulder, hip = points["LEFT_SHOULDER"], points["LEFT_HIP"]
