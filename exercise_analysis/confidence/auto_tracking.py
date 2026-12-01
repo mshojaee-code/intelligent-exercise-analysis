@@ -14,6 +14,10 @@ from exercise_analysis.form.geometry import internal
 
 
 MIN_RAW_SUPPORT = .12
+# Of the five trained classes, Russian Twist is the seated feet-forward one.
+# Once this exact geometry is verified, accept smaller but still positive RF
+# support; the original RF probabilities remain displayed and unmodified.
+SEATED_TWIST_MIN_RAW_SUPPORT = .02
 UNKNOWN_BRIDGE_SECONDS = 1.15
 CHALLENGER_SECONDS = .80
 MAX_MOVING_LOCK_SECONDS = 3.0
@@ -137,8 +141,13 @@ def condition_on_geometry(prediction, pose, left, right, aspect, visibility,
                     name, pose, side, aspect, visibility, value, seated=seated):
                 valid.append(name)
                 break
-    supported = {name: max(0., prediction.scores[name])
-                 for name in valid if prediction.scores[name] >= raw_support}
+    supported = {
+        name: max(0., prediction.scores[name])
+        for name in valid
+        if prediction.scores[name] >= (
+            min(raw_support, SEATED_TWIST_MIN_RAW_SUPPORT)
+            if name == "Russian Twist" and seated else raw_support)
+    }
     if not supported:
         # Keep a nonmissing RF frame, but do not feed a class vote.
         return GeometricEvidence(
