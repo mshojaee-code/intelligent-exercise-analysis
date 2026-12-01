@@ -27,11 +27,11 @@
     "open_span": 1.7
   },
   "Russian Twist": {
-    "center_span": 0.18,
-    "side_span": 0.27,
+    "center_span": 0.27,
+    "side_span": 0.36,
     "max_hand_span": 2.4,
     "max_hand_gap_torsos": 1.1,
-    "scale_torsos": 0.72,
+    "scale_torsos": 0.57,
     "center_on_shoulders": 1,
     "min_hip_width_torsos": 0.1,
     "single_wrist_calibration_seconds": 3
