@@ -28,7 +28,7 @@
   },
   "Russian Twist": {
     "center_span": 0.27,
-    "side_span": 0.36,
+    "side_span": 0.32,
     "max_hand_span": 2.4,
     "max_hand_gap_torsos": 1.1,
     "scale_torsos": 0.57,
