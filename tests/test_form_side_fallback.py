@@ -93,6 +93,43 @@ class FormSideFallbackTests(unittest.TestCase):
         self.assertTrue(result.evidence["right_side_fallback"])
         self.assertEqual(result.evidence["measurement_side"], "RIGHT")
 
+    def _pullup(self, bar=.25):
+        counter = SessionCounter(config("counting"), .5)
+        form = FormAssessor(config("form"), .5, bar_y=bar)
+        result = None
+        for i, angle in enumerate((165, 135, 80, 80, 135, 165), 1):
+            t = i / 20
+            pose, smooth = frame("Pull-up", angle, t)
+            pose.landmarks.update({
+                "RIGHT_SHOULDER": Landmark(.51, .30, 1),
+                "RIGHT_HIP": Landmark(.51, .55, 1),
+                "RIGHT_ELBOW": Landmark(.43, .20, 1),
+                "RIGHT_WRIST": Landmark(.43, .10, 1),
+                "LEFT_WRIST": Landmark(.40, .10, .1),
+            })
+            from dataclasses import replace
+            pose = replace(pose, chin_y=.20 if angle == 80 else .36)
+            state = counter.update(Decision("Pull-up", "Manual", "Test", True),
+                                   pose, smooth, 1., side="RIGHT")
+            result = form.update(state, pose, smooth, 1.,
+                                 motion_left=smooth, motion_right=smooth) or result
+        return counter, form, result
+
+    def test_right_visible_pullup_good_with_calibrated_bar(self):
+        counter, assessor, result = self._pullup()
+        self.assertEqual(counter.totals["Pull-up"], 1)
+        self.assertEqual(result.status, "GOOD")
+        self.assertTrue(result.evidence["right_side_fallback"])
+        self.assertIn("chin_over_bar", result.satisfied)
+        self.assertEqual(assessor.totals["Pull-up"], {"GOOD": 1})
+
+    def test_right_visible_pullup_without_bar_still_unassessable(self):
+        counter, assessor, result = self._pullup(bar=None)
+        self.assertEqual(counter.totals["Pull-up"], 1)
+        self.assertEqual(result.status, "UNASSESSABLE")
+        self.assertTrue(result.evidence["right_side_fallback"])
+        self.assertIn("chin_over_bar", result.unavailable)
+
     def test_only_complete_opposite_side_is_used(self):
         points = {
             "LEFT_SHOULDER": (0, 0), "LEFT_HIP": (0, 1),
