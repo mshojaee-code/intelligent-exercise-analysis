@@ -38,6 +38,8 @@ class Snapshot:
     geometry_compatible: tuple[str, ...] = ()
     filtered_label: str | None = None
     filtered_score: float | None = None
+    motion_left: Angles | None = None
+    motion_right: Angles | None = None
 
 
 class Session:
@@ -106,7 +108,12 @@ class Session:
                 if value is not None:
                     side = old_side
         motion = motion_right if side == "RIGHT" else motion_left
-        count = self.counter.update(decision, pose, motion, aspect, side=side)
+        # A visible opposite elbow can confirm *completion* of an ongoing
+        # push-up, but never start/count a repetition on its own.
+        alternate = (motion_left if side == "RIGHT" else motion_right
+                     ) if decision.active == "Push-up" else None
+        count = self.counter.update(decision, pose, motion, aspect, side=side,
+                                    alternate=alternate)
         result = self.assessor.update(count, pose, motion, aspect,
                                       motion_left=motion_left, motion_right=motion_right)
         if count.event != (result.cycle if result else None):
@@ -141,7 +148,8 @@ class Session:
         quality = sum(self.assessor.totals.values(), Counter())
         return Snapshot(pose.seconds - self.start, prediction, decision, count, rf_quality.features.angles,
                         sum(self.counter.totals.values()), quality, feedback, self.last, highlight, tracking,
-                        rf_quality, supported, conditioned.exercise, conditioned.top_score)
+                        rf_quality, supported, conditioned.exercise, conditioned.top_score,
+                        motion_left.angles, motion_right.angles)
 
     def finish(self, directory, partial=False):
         if self.report is None:
