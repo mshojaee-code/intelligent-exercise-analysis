@@ -40,13 +40,17 @@ def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=
                 pose = estimator.estimate(frame)
                 height, width = frame.bgr.shape[:2]
                 state = session.step(pose, width / height)
-                issue = (state.input_quality.feedback if state.decision.mode == "Auto"
-                         and state.input_quality is not None and not state.input_quality.ready else None)
+                issue = None
+                if state.decision.mode == "Auto" and state.input_quality is not None:
+                    if not state.input_quality.ready:
+                        issue = state.input_quality.feedback
+                    elif state.input_quality.fallback_used:
+                        issue = "RIGHT backup for RF angles: " + ", ".join(state.input_quality.replaced_angles)
                 if issue != last_rf_issue:
                     if issue:
-                        print(f"[{state.elapsed:.2f}s] RF input blocked; counting paused: {issue}")
+                        print(f"[{state.elapsed:.2f}s] RF input status: {issue}")
                     elif last_rf_issue is not None:
-                        print(f"[{state.elapsed:.2f}s] RF input warning cleared")
+                        print(f"[{state.elapsed:.2f}s] RF input restored to LEFT-only")
                     last_rf_issue = issue
                 if on_frame is not None:
                     on_frame(state)
