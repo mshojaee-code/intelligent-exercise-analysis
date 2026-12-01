@@ -30,7 +30,7 @@ class GeometricEvidence:
     plausible: tuple[str, ...]
 
 
-def _plausible(name, pose, side, aspect, visibility):
+def _plausible(name, pose, side, aspect, visibility, movement_angle=None):
     """Additional physical checks beyond the counter's view prerequisites."""
     if name not in ("Squat", "Pull-up"):
         return True
@@ -42,10 +42,32 @@ def _plausible(name, pose, side, aspect, visibility):
     dy = shoulder.y - hip.y
     if not isfinite(dx) or not isfinite(dy) or abs(dy) < .7 * abs(dx):
         return False
-    if name == "Pull-up":
-        wrist = pose.landmarks.get(side + "_WRIST")
-        if wrist is None or wrist.y > shoulder.y - .16 * abs(dy):
+    if name == "Squat":
+        # A person suspended from an overhead bar can look like a vertical
+        # standing squat to the RF, particularly across edited camera cuts.
+        # When BOTH independently observed wrists stay at/above the shoulder
+        # line, it is not a suitable regular bodyweight-squat viewpoint.
+        overhead = []
+        for limb in ("LEFT", "RIGHT"):
+            arm_shoulder = pose.landmarks.get(limb + "_SHOULDER")
+            wrist = pose.landmarks.get(limb + "_WRIST")
+            if (arm_shoulder is None or wrist is None
+                    or not arm_shoulder.reliable(visibility)
+                    or not wrist.reliable(visibility)
+                    or not 0 <= wrist.y <= 1):
+                continue
+            # Above, not simply level with, the shoulder: normal squats
+            # with hands stretched horizontally must remain classifiable.
+            overhead.append(wrist.y <= arm_shoulder.y - .06 * abs(dy))
+        # Two raised arms strongly support suspension; a single visible
+        # arm plus straight legs rejects a false SQUAT after an edit.
+        if (len(overhead) == 2 and all(overhead)) or (
+                overhead and any(overhead)
+                and movement_angle is not None and movement_angle >= 155):
             return False
+    # Pull-up overhead grip was already validated by measurement(), using
+    # either *real* wrist with a small pull-up-specific perspective tolerance.
+    # Do not impose a second, incompatible, stricter wrist gate here.
     return True
 
 
@@ -70,7 +92,7 @@ def condition_on_geometry(prediction, pose, left, right, aspect, visibility,
             value, error = measurement(
                 name, pose, angles.angles, counting_config, visibility, aspect, side=side)
             if value is not None and not error and _plausible(
-                    name, pose, side, aspect, visibility):
+                    name, pose, side, aspect, visibility, value):
                 valid.append(name)
                 break
     supported = {name: max(0., prediction.scores[name])

@@ -110,13 +110,31 @@ class Session:
                 value, _ = measurement(decision.active, pose, old_angles.angles,
                                        self.counter.config, self.visibility, aspect,
                                        side=old_side)
-                if value is not None:
+                if value is not None or decision.active == "Pull-up":
+                    # Never switch pull-up limbs halfway through a rep:
+                    # briefly occluded elbows PAUSE rather than fusing two
+                    # incompatible limb trajectories into a false cycle.
                     side = old_side
+        if decision.active == "Pull-up" and phase in ("Find start", "Hanging"):
+            # Select the actual visible elbow with a confirmed near-extended
+            # hanging posture. RF LEFT preference is not a pose-quality vote.
+            preferred = motion_right if side == "RIGHT" else motion_left
+            selected, _ = measurement("Pull-up", pose, preferred.angles,
+                                      self.counter.config, self.visibility, aspect,
+                                      side=side)
+            other_side = "LEFT" if side == "RIGHT" else "RIGHT"
+            alternative = motion_left if side == "RIGHT" else motion_right
+            other, _ = measurement("Pull-up", pose, alternative.angles,
+                                    self.counter.config, self.visibility, aspect,
+                                    side=other_side)
+            if (other is not None and other >= self.counter.config["Pull-up"]["start_deg"]
+                    and (selected is None or selected < self.counter.config["Pull-up"]["start_deg"])):
+                side = other_side
         motion = motion_right if side == "RIGHT" else motion_left
-        # A visible opposite elbow can confirm *completion* of an ongoing
-        # push-up, but never start/count a repetition on its own.
+        # The independently observed other elbow may validate the END of a
+        # returning push-up/pull-up only after a real start and bottom.
         alternate = (motion_left if side == "RIGHT" else motion_right
-                     ) if decision.active == "Push-up" else None
+                     ) if decision.active in ("Push-up", "Pull-up") else None
         count = self.counter.update(decision, pose, motion, aspect, side=side,
                                     alternate=alternate)
         result = self.assessor.update(count, pose, motion, aspect,

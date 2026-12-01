@@ -33,5 +33,9 @@
   "twist_center_hip_widths": 0.45,
   "twist_reach_hip_widths": 0.8,
   "twist_hand_gap_hip_widths": 0.95,
-  "allow_missing_push_knee_clearance": 1
+  "allow_missing_push_knee_clearance": 1,
+  "pull_allow_front_view": 1,
+  "pull_allow_nose_grip_proxy": 1,
+  "pull_proxy_top_margin": 0.012,
+  "pull_proxy_hang_margin": 0.025
 }

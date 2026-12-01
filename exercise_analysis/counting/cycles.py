@@ -136,14 +136,35 @@ def measurement(exercise, pose, angles, config, visibility, aspect, *, side="LEF
             span = abs(shoulder[0] - other_shoulder[0])
         else:
             return None, "Need both hips or shoulders to confirm side view"
-        if span > config["max_side_hip_width_over_torso"] * torso:
-            return None, "Use a side view"
+        width_limit = config["max_side_hip_width_over_torso"]
+        if exercise == "Pull-up":
+            # Bar exercises can be viewed front-on. Keep a finite body-width
+            # sanity check, but do not apply the squat/push-up side-view rule.
+            width_limit = config["Pull-up"].get("max_frontal_hip_width_over_torso",
+                                                 width_limit)
+        if span > width_limit * torso:
+            return None, ("Keep full pull-up body and grip in view" if exercise == "Pull-up"
+                          else "Use a side view")
 
         if exercise == "Push-up" and not horizontal_torso(
                 {"LEFT_HIP": hip, "LEFT_SHOULDER": shoulder}):
             return None, "Need horizontal torso"
-        if exercise == "Pull-up" and points[side + "_WRIST"][1] >= shoulder[1]:
-            return None, "Need visible overhead grip"
+        if exercise == "Pull-up":
+            # A frontal or slightly oblique pull-up is valid as long as an
+            # actual measured wrist remains near/above shoulder height. Pose
+            # trackers often project the wrist a few pixels below the shoulder
+            # at the top of a pull-up or occlude one hand behind the bar.
+            # Do NOT synthesize an arm: the selected side still needs a
+            # complete, reliable shoulder/elbow/wrist angle.
+            slack = config["Pull-up"].get("grip_below_shoulder_torsos", 0.) * torso
+            grips = [points[side + "_WRIST"][1] <= shoulder[1] + slack]
+            other_wrist, _ = get(other + "_WRIST", required=False)
+            if other_wrist is not None:
+                other_shoulder, _ = get(other + "_SHOULDER", required=False)
+                reference = other_shoulder[1] if other_shoulder is not None else shoulder[1]
+                grips.append(other_wrist[1] <= reference + slack)
+            if not any(grips):
+                return None, "Need visible overhead grip"
         angle = angles.Knee_Angle if exercise == "Squat" else angles.Elbow_Angle
         if angle is None or not isfinite(angle):
             angle_name = "Knee" if exercise == "Squat" else "Elbow"
@@ -295,20 +316,24 @@ class SessionCounter:
                 if start is not None:
                     completion_side, completion_angle = current_side, value
                     self.reset_alternate()
-                elif self.active == "Push-up" and machine.phase == "Returning" and alternate is not None:
-                    # An occluded primary elbow can remain around 130-145 deg
-                    # even when the arm has fully extended. Only allow the
-                    # *measured* other elbow to finish an already observed
-                    # start -> bend -> return, never to start a new rep.
+                elif (self.active in ("Push-up", "Pull-up")
+                      and machine.phase == "Returning" and alternate is not None):
+                    # An occluded elbow may appear bent when the participant
+                    # actually returns to the top/hang. The real opposite arm
+                    # can CORROBORATE the end after a completed descent/peak
+                    # and a visible partial recovery of the original arm.
+                    # Never start or reach the peak on alternate evidence.
                     other_side = "LEFT" if current_side == "RIGHT" else "RIGHT"
                     opposite, opposite_warning = measurement(
-                        "Push-up", pose, alternate.angles, self.config, self.visibility,
+                        self.active, pose, alternate.angles, self.config, self.visibility,
                         aspect, side=other_side)
-                    limits = self.config["Push-up"]
+                    limits = self.config[self.active]
+                    recovery = (limits["depart_deg"] if self.active == "Pull-up"
+                                else limits["peak_deg"])
                     qualifying = (
                         not opposite_warning and opposite is not None
                         and opposite + EPSILON >= limits["start_deg"]
-                        and value + EPSILON >= limits["peak_deg"]
+                        and value + EPSILON >= recovery
                     )
                     if qualifying:
                         if self.alternate_started is None:
@@ -322,7 +347,7 @@ class SessionCounter:
                             start = machine.started
                             # Equivalent to the regular flexion endpoint, but
                             # with *independent confirmed* extension evidence.
-                            machine.phase, machine.started, machine.progress = "Extended", now, 0.
+                            machine.phase, machine.started, machine.progress = FLEXION[self.active][0], now, 0.
                             completion_side, completion_angle = other_side, opposite
                             self.reset_alternate()
                     else:

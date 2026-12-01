@@ -96,6 +96,56 @@ blocked. For a live preview, omit `--headless`. A full local-video evaluation
 with known exercise labels and counted repetitions remains necessary before
 calling the fallback an accuracy improvement.
 
+### Pull-up frontal/side recovery: counting and demo form scoring
+
+The classroom clip `pull_up.mp4` contains front-view and side-view segments,
+cross-fades, and cuts. Before this change AUTO recognized Pull-up intermittently
+but counted only three Pull-ups as UNASSESSABLE and one false Squat. The following
+changes address **distinct** failure causes, without retraining the Random
+Forest or modifying any of the other four exercise counters.
+
+- **Recognition:** an upright participant with overhead wrists and nearly
+  straight legs is no longer treated as a normal squat in AUTO. The existing
+  pull-up geometry vote no longer conflicts with the counter's grip rule.
+- **Counting:** a wrist very slightly below the detected shoulder is permitted
+  on Pull-up only (0.12 torso), and a *real, measured* opposite wrist may
+  corroborate grip. The chosen elbow still needs a complete shoulder/elbow/wrist
+  measurement. While pulling, the counting side stays fixed through brief
+  occlusions, without splicing opposite limbs together. After a counted
+  descent/peak and return, three consecutive verified opposite-elbow extension
+  frames may confirm finishing at the hang, exactly as with the Push-up fix.
+  An alternate arm cannot start or produce an otherwise missing peak.
+- **Form:** the default `demo` profile accepts both frontal and side-on
+  views for Pull-ups. Without a calibrated bar or FaceLandmarker, it may
+  optionally grade using **actual POSE nose vs. grip wrist heights**. That is
+  an approximate *face-above-hands* classroom proxy, **not an anatomical
+  measurement of chin-over-bar**. It needs a visible nose, wrist(s), genuine
+  upper frames and two observable hanging endpoints. If these cannot be
+  established, the result must remain UNASSESSABLE. When using the proxy, the
+  limitation/feedback and assessment evidence explicitly identify it.
+- **Strict:** the original `--form-profile strict` still demands a
+  calibrated bar (`--bar-y`) plus the associated face landmark chin,
+  and keeps its original stricter view requirements.
+- **Diagnostics:** `--trace-csv` now records the *specific completed exercise*,
+  final GOOD/BAD/UNASSESSABLE status, failed/unavailable form criteria and
+  whether height was based on calibrated chin or the face/grip proxy.
+
+From the project directory (use the actual path where you saved the clip):
+
+```bash
+git pull origin main
+python run.py --video recordings/demo/pull_up.mp4 --headless --trace-csv sessions/pullup_after.csv
+python run.py --video recordings/demo/pull_up.mp4 --manual Pull-up --headless --trace-csv sessions/pullup_manual_after.csv
+python run.py --video recordings/demo/pull_up.mp4 --form-profile strict
+```
+
+**Important:** this is a synthetic-test-verified change, not a claim that the
+edited 27-second CrossFit clip now yields any particular count or quality
+ratio. Cross-fades, camera cuts and temporary MediaPipe tracking failures
+remain genuine limitations. Compare the trace events with actual completed
+hang→upper→hang cycles in the recording. It is not appropriate to tune a
+classifier simply to make this one clip all-GOOD.
+
 ### Push-up rep timing: corroborated opposite-elbow extension
 
 A side-view push-up can have one elbow obscured by the other arm. The right
