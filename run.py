@@ -45,7 +45,8 @@ def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=
                         "cycle_exercise", "quality_result", "quality_failed",
                         "quality_unavailable", "quality_height_source",
                         "seated_twist_geometry", "twist_hand_offset",
-                        "twist_measurement_warning", "twist_rotation_source")
+                        "twist_measurement_warning", "twist_rotation_source",
+                        "twist_count_source", "twist_form_hand_source")
                 writer = csv.DictWriter(output_file, fieldnames=keys)
                 writer.writeheader()
             estimator = resources.enter_context(PoseEstimator(model, settings["detection_confidence"],
@@ -127,9 +128,19 @@ def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=
                             state.last.evidence.get("pull_height_source", "")
                             if state.count.event and state.last else ""),
                         "seated_twist_geometry": int(seated),
-                        "twist_hand_offset": (f"{twist_offset:.3f}"
-                                              if twist_offset is not None else ""),
-                        "twist_measurement_warning": twist_warning,
+                        "twist_hand_offset": (
+                            f"{state.count.twist_offset:.3f}" if state.count.exercise == "Russian Twist"
+                            and state.count.twist_offset is not None else
+                            f"{twist_offset:.3f}" if state.count.exercise != "Russian Twist"
+                            and twist_offset is not None else ""),
+                        "twist_measurement_warning": (
+                            state.count.warning if state.count.exercise == "Russian Twist"
+                            else twist_warning),
+                        "twist_count_source": (
+                            state.count.twist_source if state.count.exercise == "Russian Twist" else ""),
+                        "twist_form_hand_source": (
+                            state.last.evidence.get("twist_hand_source", "")
+                            if state.count.event and state.last else ""),
                         "twist_rotation_source": (
                             state.last.evidence.get("twist_rotation_source", "")
                             if state.count.event and state.last else ""),

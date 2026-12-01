@@ -1,7 +1,9 @@
 """Per-exercise finite state machines and session-level counting continuity."""
 
+from collections import deque
 from dataclasses import dataclass
 from math import dist, isfinite
+from statistics import median
 
 from exercise_analysis.confidence.recognition import Decision
 from exercise_analysis.features.joint_angles import AngleFrame
@@ -174,9 +176,9 @@ def measurement(exercise, pose, angles, config, visibility, aspect, *, side="LEF
     # Jumping Jack and Russian Twist require truly bilateral landmarks to
     # measure width and hand position. A single opposite limb is insufficient.
     required = ["LEFT_HIP", "RIGHT_HIP", "LEFT_SHOULDER",
-                "RIGHT_SHOULDER", "LEFT_WRIST", "RIGHT_WRIST"]
+                "RIGHT_SHOULDER"]
     if exercise == "Jumping Jack":
-        required += ["LEFT_ANKLE", "RIGHT_ANKLE"]
+        required += ["LEFT_WRIST", "RIGHT_WRIST", "LEFT_ANKLE", "RIGHT_ANKLE"]
     points = {}
     for key in required:
         p, warning = get(key)
@@ -195,18 +197,36 @@ def measurement(exercise, pose, angles, config, visibility, aspect, *, side="LEF
                          if exercise == "Russian Twist" else config["min_front_hip_width_over_torso"])
     if hip_span < minimum_view_span * torso:
         return None, "Use a front or oblique view with both hips visible"
-    left, right = points["LEFT_WRIST"], points["RIGHT_WRIST"]
     if exercise == "Russian Twist":
+        # A medicine ball can hide one wrist for seconds. A single measured
+        # wrist is compatible with the seated class, but count requires
+        # calibration from valid two-wrist frames (TwistWristTracker).
+        available = []
+        for hand in ("LEFT_WRIST", "RIGHT_WRIST"):
+            value, _ = get(hand, required=False)
+            if value is not None:
+                points[hand] = value
+                available.append(hand)
+        if not available:
+            return None, "Show at least one visible wrist for Russian Twist"
         geometry = twist_geometry(
             points, limits.get("scale_torsos", 0.),
             bool(limits.get("center_on_shoulders", 0)))
-        if geometry is None:
+        if geometry is not None:
+            offset, hand_gap, hand_gap_torso = geometry
+            if (hand_gap > limits["max_hand_span"]
+                    or hand_gap_torso > limits.get("max_hand_gap_torsos", float("inf"))):
+                return None, "Keep hands together"
+            return offset, ""
+        scale = max(hip_span, limits.get("scale_torsos", 0.) * torso)
+        if scale <= 0:
             return None, "Twist hand and torso geometry unavailable"
-        offset, hand_gap, hand_gap_torso = geometry
-        if (hand_gap > limits["max_hand_span"]
-                or hand_gap_torso > limits.get("max_hand_gap_torsos", float("inf"))):
-            return None, "Keep hands together"
-        return offset, ""
+        center_joint = "SHOULDER" if limits.get("center_on_shoulders") else "HIP"
+        mid = (points["LEFT_" + center_joint][0] +
+               points["RIGHT_" + center_joint][0]) / 2
+        wrist_x = points[available[0]][0]
+        return (wrist_x - mid) / scale, ""
+    left, right = points["LEFT_WRIST"], points["RIGHT_WRIST"]
     span = abs(points["LEFT_ANKLE"][0] - points["RIGHT_ANKLE"][0]) / hip_span
     arm_gate = (min(shoulder[1], points["RIGHT_SHOULDER"][1]) + min(hip[1], points["RIGHT_HIP"][1])) / 2
     if span + EPSILON >= limits["open_span"] and max(left[1], right[1]) <= arm_gate + EPSILON:
@@ -214,6 +234,60 @@ def measurement(exercise, pose, angles, config, visibility, aspect, *, side="LEF
     if span <= limits["closed_span"] + EPSILON and min(left[1], right[1]) + EPSILON >= max(hip[1], points["RIGHT_HIP"][1]):
         return "closed", ""
     return "between", ""
+
+class TwistWristTracker:
+    """Track actual one-wrist movement calibrated against previously visible pairs.
+
+    The medicine ball may hide the opposite wrist, but we never invent
+    a hidden landmark or silently treat one hand as two. The result carries
+    explicit single_left/single_right provenance to form and diagnostics.
+    """
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.bias = {"LEFT": deque(maxlen=25), "RIGHT": deque(maxlen=25)}
+        self.last_pair_time = None
+
+    def observe(self, pose, cfg, visibility, aspect):
+        value, warning = measurement("Russian Twist", pose, None, cfg,
+                                     visibility, aspect)
+        if value is None:
+            return None, warning, "unavailable"
+        limits = cfg["Russian Twist"]
+        points = pose.landmarks
+        good = {}
+        for side in ("LEFT", "RIGHT"):
+            key = side + "_WRIST"
+            p = points.get(key)
+            if (p is not None and p.reliable(visibility)
+                    and 0 <= p.x <= 1 and 0 <= p.y <= 1):
+                good[side] = p.x * aspect
+        hip = points["LEFT_HIP"]
+        shoulder = points["LEFT_SHOULDER"]
+        torso = dist((hip.x * aspect, hip.y),
+                     (shoulder.x * aspect, shoulder.y))
+        span = abs(points["LEFT_HIP"].x - points["RIGHT_HIP"].x) * aspect
+        scale = max(span, limits.get("scale_torsos", 0.) * torso)
+        if not scale:
+            return None, "Twist scale unavailable", "unavailable"
+        base = "SHOULDER" if limits.get("center_on_shoulders") else "HIP"
+        anchor = (points["LEFT_" + base].x +
+                  points["RIGHT_" + base].x) * aspect / 2
+        if len(good) == 2:
+            for side, wrist in good.items():
+                self.bias[side].append(value - (wrist - anchor) / scale)
+            self.last_pair_time = pose.seconds
+            return value, "", "both"
+        side, wrist = next(iter(good.items()))
+        if (not self.bias[side] or self.last_pair_time is None
+                or pose.seconds - self.last_pair_time >
+                limits.get("single_wrist_calibration_seconds", 3.0)):
+            return None, "Show both wrists briefly to calibrate Russian Twist", "uncalibrated"
+        proxy = (wrist - anchor) / scale + median(self.bias[side])
+        return proxy, "", "single_" + side.lower()
+
 
 @dataclass(frozen=True)
 class CompletedCycle:
@@ -235,6 +309,8 @@ class CountState:
     side: str = "LEFT"
     completion_side: str | None = None
     completion_angle: float | None = None
+    twist_offset: float | None = None
+    twist_source: str = ""
 
 
 class SessionCounter:
@@ -264,6 +340,7 @@ class SessionCounter:
         self.measure_side = None
         self.alternate_started = None
         self.alternate_frames = 0
+        self.twist_tracking = TwistWristTracker()
 
     def reset_alternate(self):
         self.alternate_started = None
@@ -286,6 +363,7 @@ class SessionCounter:
             self.machines[self.active].reset()
             self.active = self.measure_side = None
             self.reset_alternate()
+            self.twist_tracking.reset()
         name = decision.active
         warning = ""
         if name == "Unknown":
@@ -301,6 +379,7 @@ class SessionCounter:
                 self.machines[name].reset()
                 self.measure_side = None
                 self.reset_alternate()
+                self.twist_tracking.reset()
         else:
             self.candidate = None
 
@@ -316,9 +395,16 @@ class SessionCounter:
         self.measure_side = current_side
         event = None
         completion_side = completion_angle = None
+        twist_offset = None
+        twist_source = ""
         if not warning:
-            value, warning = measurement(self.active, pose, smooth.angles, self.config,
-                                         self.visibility, aspect, side=current_side)
+            if self.active == "Russian Twist":
+                value, warning, twist_source = self.twist_tracking.observe(
+                    pose, self.config, self.visibility, aspect)
+                twist_offset = value
+            else:
+                value, warning = measurement(self.active, pose, smooth.angles, self.config,
+                                             self.visibility, aspect, side=current_side)
             if value is not None:
                 self.last_valid = now
                 start = machine.observe(value, now)
@@ -372,4 +458,4 @@ class SessionCounter:
             self.reset_alternate()
         return CountState(self.active, machine.phase, machine.progress, self.totals[self.active],
                           warning, event, machine.started, current_side,
-                          completion_side, completion_angle)
+                          completion_side, completion_angle, twist_offset, twist_source)
