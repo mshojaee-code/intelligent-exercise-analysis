@@ -1,7 +1,9 @@
 """Per-exercise finite state machines and session-level counting continuity."""
 
+from collections import deque
 from dataclasses import dataclass
 from math import dist, isfinite
+from statistics import median
 
 from exercise_analysis.confidence.recognition import Decision
 from exercise_analysis.features.joint_angles import AngleFrame
@@ -174,9 +176,9 @@ def measurement(exercise, pose, angles, config, visibility, aspect, *, side="LEF
     # Jumping Jack and Russian Twist require truly bilateral landmarks to
     # measure width and hand position. A single opposite limb is insufficient.
     required = ["LEFT_HIP", "RIGHT_HIP", "LEFT_SHOULDER",
-                "RIGHT_SHOULDER", "LEFT_WRIST", "RIGHT_WRIST"]
+                "RIGHT_SHOULDER"]
     if exercise == "Jumping Jack":
-        required += ["LEFT_ANKLE", "RIGHT_ANKLE"]
+        required += ["LEFT_WRIST", "RIGHT_WRIST", "LEFT_ANKLE", "RIGHT_ANKLE"]
     points = {}
     for key in required:
         p, warning = get(key)
@@ -195,18 +197,36 @@ def measurement(exercise, pose, angles, config, visibility, aspect, *, side="LEF
                          if exercise == "Russian Twist" else config["min_front_hip_width_over_torso"])
     if hip_span < minimum_view_span * torso:
         return None, "Use a front or oblique view with both hips visible"
-    left, right = points["LEFT_WRIST"], points["RIGHT_WRIST"]
     if exercise == "Russian Twist":
+        # A medicine ball can hide one wrist for seconds. A single measured
+        # wrist is compatible with the seated class, but count requires
+        # calibration from valid two-wrist frames (TwistWristTracker).
+        available = []
+        for hand in ("LEFT_WRIST", "RIGHT_WRIST"):
+            value, _ = get(hand, required=False)
+            if value is not None:
+                points[hand] = value
+                available.append(hand)
+        if not available:
+            return None, "Show at least one visible wrist for Russian Twist"
         geometry = twist_geometry(
             points, limits.get("scale_torsos", 0.),
             bool(limits.get("center_on_shoulders", 0)))
-        if geometry is None:
+        if geometry is not None:
+            offset, hand_gap, hand_gap_torso = geometry
+            if (hand_gap > limits["max_hand_span"]
+                    or hand_gap_torso > limits.get("max_hand_gap_torsos", float("inf"))):
+                return None, "Keep hands together"
+            return offset, ""
+        scale = max(hip_span, limits.get("scale_torsos", 0.) * torso)
+        if scale <= 0:
             return None, "Twist hand and torso geometry unavailable"
-        offset, hand_gap, hand_gap_torso = geometry
-        if (hand_gap > limits["max_hand_span"]
-                or hand_gap_torso > limits.get("max_hand_gap_torsos", float("inf"))):
-            return None, "Keep hands together"
-        return offset, ""
+        center_joint = "SHOULDER" if limits.get("center_on_shoulders") else "HIP"
+        mid = (points["LEFT_" + center_joint][0] +
+               points["RIGHT_" + center_joint][0]) / 2
+        wrist_x = points[available[0]][0]
+        return (wrist_x - mid) / scale, ""
+    left, right = points["LEFT_WRIST"], points["RIGHT_WRIST"]
     span = abs(points["LEFT_ANKLE"][0] - points["RIGHT_ANKLE"][0]) / hip_span
     arm_gate = (min(shoulder[1], points["RIGHT_SHOULDER"][1]) + min(hip[1], points["RIGHT_HIP"][1])) / 2
     if span + EPSILON >= limits["open_span"] and max(left[1], right[1]) <= arm_gate + EPSILON:
