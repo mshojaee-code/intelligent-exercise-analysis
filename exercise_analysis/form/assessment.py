@@ -207,7 +207,7 @@ def samples(state, points, angles, cfg, start_heel, endpoint):
             values["pull_extension_deg"] = angles.Elbow_Angle
     else:
         span = abs(hip[0]-points["RIGHT_HIP"][0])
-        left, right = points["LEFT_WRIST"], points["RIGHT_WRIST"]
+        left, right = points.get("LEFT_WRIST"), points.get("RIGHT_WRIST")
         if state.exercise == "Jumping Jack":
             feet = abs(points["LEFT_ANKLE"][0]-points["RIGHT_ANKLE"][0])/span
             shoulders_y = min(shoulder[1], points["RIGHT_SHOULDER"][1])
@@ -226,16 +226,22 @@ def samples(state, points, angles, cfg, start_heel, endpoint):
                 points, cfg.get("twist_geometry_torso_scale", 0.),
                 bool(cfg.get("twist_center_on_shoulders", 0)))
             if geometry is None:
-                values.update(twist_right_reach=None, twist_left_reach=None,
-                              twist_hand_gap_hip_widths=None)
-                if endpoint:
-                    values["twist_center_hip_widths"] = None
+                # The DEMO counter may provide a measured, pair-calibrated
+                # single-wrist excursion. This is explicitly tagged proxy
+                # evidence; do not pretend two wrists were measured or score
+                # hand-spacing when a hand is hidden.
+                offset = (state.twist_offset if cfg.get("twist_allow_single_wrist", 0)
+                          and getattr(state, "twist_source", "").startswith("single_")
+                          else None)
+                gap = None
             else:
                 offset, gap, _ = geometry
-                values.update(twist_right_reach=offset, twist_left_reach=-offset,
-                              twist_hand_gap_hip_widths=gap)
-                if endpoint:
-                    values["twist_center_hip_widths"] = abs(offset)
+            values.update(twist_right_reach=offset,
+                          twist_left_reach=-offset if offset is not None else None,
+                          twist_hand_gap_hip_widths=gap)
+            if endpoint:
+                values["twist_center_hip_widths"] = (
+                    abs(offset) if offset is not None else None)
     return values
 
 
@@ -307,6 +313,7 @@ class FormAssessor:
         self.right_fallback_seen = False
         self.form_side = None
         self.pull_proxy_seen = False
+        self.twist_hand_proxy_seen = False
         self.metrics = {}
         self.start_heel = self.start_hip_x = None
         self.twist = TwistEvidence()
@@ -369,8 +376,20 @@ class FormAssessor:
             "Jumping Jack": ("LEFT_HIP", "LEFT_SHOULDER", "RIGHT_HIP", "RIGHT_SHOULDER",
                             "LEFT_WRIST", "RIGHT_WRIST", "LEFT_ANKLE", "RIGHT_ANKLE"),
             "Russian Twist": ("LEFT_HIP", "LEFT_SHOULDER", "RIGHT_HIP",
-                              "LEFT_WRIST", "RIGHT_WRIST"),
+                              "RIGHT_SHOULDER"),
         }[state.exercise]
+        if state.exercise == "Russian Twist":
+            paired = "LEFT_WRIST" in points and "RIGHT_WRIST" in points
+            single = (self.cfg.get("twist_allow_single_wrist", 0)
+                      and getattr(state, "twist_source", "").startswith("single_")
+                      and getattr(state, "twist_offset", None) is not None
+                      and ("LEFT_WRIST" in points or "RIGHT_WRIST" in points))
+            if not (paired or single):
+                self.feedback = "Form needs visible calibrated wrist geometry"
+                for metric in self.metrics.values():
+                    metric.previous = None
+                return
+            self.twist_hand_proxy_seen |= bool(single and not paired)
         if any(name not in points for name in mandatory):
             self.feedback = "Form needs visible joint geometry on either side"
             for metric in self.metrics.values():
@@ -537,7 +556,10 @@ class FormAssessor:
                             "projected_shoulder_shift_proxy" if self.twist.used_2d
                             else "world_shoulder_vs_pelvis"
                             if self.twist.neutral is not None else "unavailable"
-                        ) if name == "Russian Twist" else None)
+                        ) if name == "Russian Twist" else None,
+                        twist_hand_source=(
+                            "calibrated_single_wrist_proxy" if self.twist_hand_proxy_seen
+                            else "measured_both_wrists") if name == "Russian Twist" else None)
         if self.valid < self.cfg["min_valid_frames"] or self.valid < self.cfg["min_coverage"] * self.frames:
             unavailable.append("cycle_coverage")
             status, feedback = "UNASSESSABLE", "Insufficient reliable cycle coverage"
@@ -569,6 +591,11 @@ class FormAssessor:
                            "2D proxy where 3D rotation was unavailable; not spinal yaw.")
             if status == "GOOD":
                 feedback = "Demo shoulder-shift proxy passed"
+        if name == "Russian Twist" and self.twist_hand_proxy_seen:
+            limitation += (" DEMO ONLY: calibrated single-wrist travel was used "
+                           "during opposite-hand occlusion; hidden wrist was not observed.")
+            if status == "GOOD":
+                feedback = "Demo single-wrist motion proxy passed"
         return Assessment(event, status, satisfied, failed, unavailable, feedback, evidence, limitation)
 
     def update(self, state, pose, smooth, aspect, *,
