@@ -1,8 +1,14 @@
 # Fixed exercise protocols
 
 Use one participant, a stationary level camera and the specified view. Show the
-whole movement, including both endpoints. These are operational definitions for
-the university demonstration. Their numerical settings have limited video validation.
+whole movement, including both endpoints. The quality thresholds described in
+this document are the **original strict protocol** in `config/form.json`.
+The regular application now defaults to the more webcam-tolerant
+`config/form_demo.json` for the university demo; use
+`python run.py --form-profile strict` for the original values and see
+the comparison table in the README. No counting thresholds were relaxed.
+These are engineering rules with limited real-video validation, not medical
+or clinically validated biomechanical standards.
 
 The Random Forest consumes the five original Kaggle angles. Protocol geometry
 uses a separate image plane with coordinates `(x * width / height, y)` and y

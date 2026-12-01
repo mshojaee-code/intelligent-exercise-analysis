@@ -16,12 +16,12 @@ from exercise_analysis.session import Session, config
 from exercise_analysis.ui.dashboard import render
 
 
-def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=None, bar_y=None, face_model=DEFAULT_FACE, allow_fallback=True, trace_csv=None, auto_v2=True):
+def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=None, bar_y=None, face_model=DEFAULT_FACE, allow_fallback=True, trace_csv=None, auto_v2=True, form_profile="demo"):
     if not headless and sys.platform.startswith("linux") and not os.getenv("DISPLAY"):
         raise ValueError("Open the dashboard in a desktop session or use --headless")
     settings = config("pose")
     session = Session(Classifier.load(bundle), settings, config("display"), bar_y=bar_y,
-                      allow_fallback=allow_fallback, auto_v2=auto_v2)
+                      allow_fallback=allow_fallback, auto_v2=auto_v2, form_profile=form_profile)
     session.controls.select(manual)
     help_open = False
     last_rf_issue = None
@@ -147,6 +147,8 @@ def main():
     inputs.add_argument("--video", type=Path)
     parser.add_argument("--manual", choices=config("baseline")["exercises"])
     parser.add_argument("--headless", action="store_true")
+    parser.add_argument("--form-profile", choices=("demo", "strict"), default="demo",
+                        help="Demo = webcam-friendly form thresholds (default); strict = original protocol")
     parser.add_argument("--left-only", action="store_true",
                         help="Disable RIGHT fallback for baseline A/B testing")
     parser.add_argument("--trace-csv", type=Path,
@@ -163,7 +165,8 @@ def main():
         session, path = run(args.video if args.video is not None else args.webcam, args.model,
                             args.bundle, args.output, args.manual, args.headless, bar_y=args.bar_y,
                             face_model=args.face_model, allow_fallback=not args.left_only,
-                            trace_csv=args.trace_csv, auto_v2=not args.legacy_auto)
+                            trace_csv=args.trace_csv, auto_v2=not args.legacy_auto,
+                            form_profile=args.form_profile)
     except KeyboardInterrupt:
         parser.exit(130, "Session interrupted\n")
     except (OSError, ValueError, KeyError, RuntimeError, cv2.error) as error:

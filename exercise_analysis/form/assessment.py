@@ -252,6 +252,8 @@ class FormAssessor:
             raise ValueError("Twist rotation EMA alpha must be in (0, 1]")
         if not 0 < config["min_coverage"] <= 1 or config["min_valid_frames"] < 1:
             raise ValueError("Invalid form observation coverage")
+        if config.get("allow_missing_push_knee_clearance", 0) not in (0, 1):
+            raise ValueError("Invalid push-up clearance evidence policy")
         self.cfg = config
         self.visibility = visibility
         self.totals = {name: Counter() for name in RULES}
@@ -412,6 +414,22 @@ class FormAssessor:
         satisfied, failed, unavailable = [], [], []
         essential_failed, essential_missing = [], []
         rules = RULES[name]
+        # On a side webcam, knee-to-floor-line clearance often cannot be
+        # inferred because the toe and wrist projection are ambiguous. In
+        # demo mode, absence of JUST this one metric may be tolerated *only*
+        # if the independently measured straight knee and body alignment
+        # satisfy their thresholds. A measured knee-clearance violation is
+        # still an essential BAD; insufficient main evidence still abstains.
+        allow_missing_clearance = False
+        if name == "Push-up" and self.cfg.get("allow_missing_push_knee_clearance", 0):
+            alignment = self.metrics.get("push_alignment_deg", Metric())
+            knee = self.metrics.get("push_plank_knee_deg", Metric())
+            allow_missing_clearance = (
+                alignment.value is not None and knee.value is not None
+                and alignment.observed >= 2 and knee.observed >= 2
+                and alignment.value + 1e-9 >= self.cfg["push_alignment_deg"]
+                and knee.value + 1e-9 >= self.cfg["push_plank_knee_deg"]
+            )
         for rule in rules:
             metric = self.metrics.get(rule.key, Metric())
             # A peak is existential. A consecutive reliable pair proves attainment
@@ -424,7 +442,9 @@ class FormAssessor:
                     or (not paired_peak and metric.observed < self.cfg["min_coverage"] * metric.eligible)
                     or (rule.reduction.startswith("endpoints") and metric.observed != 2)):
                 unavailable.append(rule.key)
-                if rule.essential:
+                if rule.essential and not (
+                    rule.key == "push_knee_clearance_torsos" and allow_missing_clearance
+                ):
                     essential_missing.append(rule)
             elif self.passes(rule, metric.value):
                 satisfied.append(rule.key)
@@ -435,7 +455,10 @@ class FormAssessor:
         evidence = {key: metric.evidence() for key, metric in self.metrics.items()}
         evidence.update(frames=self.frames, valid_frames=self.valid,
                         right_side_fallback=self.right_fallback_seen,
-                        measurement_side=self.form_side)
+                        measurement_side=self.form_side,
+                        missing_knee_clearance_tolerated=(
+                            allow_missing_clearance and "push_knee_clearance_torsos" in unavailable
+                        ))
         if self.valid < self.cfg["min_valid_frames"] or self.valid < self.cfg["min_coverage"] * self.frames:
             unavailable.append("cycle_coverage")
             status, feedback = "UNASSESSABLE", "Insufficient reliable cycle coverage"
