@@ -46,41 +46,47 @@ def render(bgr, pose, state, visibility, source, help_open=False, *, bar_y=None)
     x, y = 20 + (692-w)//2, 60 + (386-h)//2
     canvas[y:y+h, x:x+w] = preview
 
-    # RF classification needs all five angles, regardless of which exercise is being shown.
+    # Distinguish true counting failures from successful RIGHT-side backups.
     quality = getattr(state, "input_quality", None)
     title = details = action = None
+    informational = False
     if not state.tracking:
         title = "PERSON NOT DETECTED - COUNTING PAUSED"
         details = "Move into view and show your full body"
-        action = "Keep LEFT shoulder, elbow, wrist, hip, knee and ankle visible"
+        action = "Keep both arms and legs within frame"
     elif state.decision.mode == "Auto" and quality is not None and not quality.ready:
         title = "RF INPUT INCOMPLETE - COUNTING PAUSED"
         details = quality.angles_text
         action = quality.action_text
-    elif quality is not None and quality.fallback_used and state.decision.mode == "Auto":
-        title = ("RIGHT-SIDE RF FALLBACK - WAITING FOR CLASS"
-                 if state.decision.active == "Unknown" else "RIGHT-SIDE RF FALLBACK ACTIVE")
-        details = "Substituted: " + ", ".join(quality.replaced_angles)
-        action = state.count.warning or ("Prediction: " + state.decision.active)
-    elif state.decision.mode == "Auto" and state.decision.active == "Unknown" and state.decision.reason in (
-            "Low score", "Small score margin", "Split vote", "Need horizontal torso"):
-        title = "EXERCISE NOT CONFIRMED - COUNTING PAUSED"
-        details = "All five RF angles are present"
-        action = "Reason: " + state.decision.reason
     elif state.count.warning and state.decision.active != "Unknown":
         title = "COUNTING PAUSED"
         details = state.count.warning
-        action = "Check the required joints and camera view"
+        action = "Check body position and required joints"
+    elif state.decision.mode == "Auto" and state.decision.active == "Unknown":
+        title = "EXERCISE NOT CONFIRMED - COUNTING PAUSED"
+        details = "RF raw: " + (state.prediction.exercise or "Unknown")
+        matched = getattr(state, "geometry_compatible", ())
+        action = ("View-compatible: " + ", ".join(matched) if matched else
+                  "No measurable compatible exercise view")
+    elif quality is not None and quality.fallback_used and state.decision.mode == "Auto":
+        informational = True
+        title = "AUTO: " + state.decision.active.upper() + "  |  RIGHT ANGLES"
+        details = "Backup: " + ", ".join(quality.replaced_angles)
+        action = "RF raw: " + (state.prediction.exercise or "Unknown")
     elif state.count.side == "RIGHT" and state.count.exercise:
+        informational = True
         title = "RIGHT-SIDE COUNTING ACTIVE"
-        details = "Measured RIGHT side as a LEFT-side proxy"
-        action = "Experimental fallback; count cycle may reset on a side change"
+        details = "Counting on RIGHT side (experimental backup)"
     if title:
-        cv2.rectangle(canvas, (28, 68), (703, 205), (26, 31, 114), -1)
-        cv2.rectangle(canvas, (28, 68), (703, 205), CORAL, 2)
-        text(canvas, title, 44, 104, .71, INK, 643, 2)
-        text(canvas, details, 44, 147, .66, INK, 643)
-        text(canvas, action, 44, 183, .63, INK, 643)
+        bottom = 145 if informational else 205
+        fill = (35, 54, 35) if informational else (26, 31, 114)
+        edge = MINT if informational else CORAL
+        cv2.rectangle(canvas, (28, 68), (703, bottom), fill, -1)
+        cv2.rectangle(canvas, (28, 68), (703, bottom), edge, 2)
+        text(canvas, title, 44, 99, .66, INK, 643, 2)
+        text(canvas, details, 44, 127 if informational else 147, .58, INK, 643)
+        if not informational:
+            text(canvas, action or "", 44, 183, .58, INK, 643)
 
     # Recognition and cumulative session scores
     cv2.rectangle(canvas, (726, 60), (1099, 503), PANEL, -1)

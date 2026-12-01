@@ -1,5 +1,6 @@
 """Launch the offline exercise analysis dashboard from the repository root."""
 import argparse
+import csv
 from contextlib import ExitStack
 import os
 from pathlib import Path
@@ -15,12 +16,12 @@ from exercise_analysis.session import Session, config
 from exercise_analysis.ui.dashboard import render
 
 
-def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=None, bar_y=None, face_model=DEFAULT_FACE, allow_fallback=True):
+def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=None, bar_y=None, face_model=DEFAULT_FACE, allow_fallback=True, trace_csv=None, auto_v2=True):
     if not headless and sys.platform.startswith("linux") and not os.getenv("DISPLAY"):
         raise ValueError("Open the dashboard in a desktop session or use --headless")
     settings = config("pose")
     session = Session(Classifier.load(bundle), settings, config("display"), bar_y=bar_y,
-                      allow_fallback=allow_fallback)
+                      allow_fallback=allow_fallback, auto_v2=auto_v2)
     session.controls.select(manual)
     help_open = False
     last_rf_issue = None
@@ -28,6 +29,17 @@ def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=
     try:
         with ExitStack() as resources:
             frames = resources.enter_context(open_frames(source))
+            writer = None
+            if trace_csv is not None:
+                trace_csv = Path(trace_csv)
+                trace_csv.parent.mkdir(parents=True, exist_ok=True)
+                output_file = resources.enter_context(trace_csv.open("w", newline="", encoding="utf-8"))
+                keys = ("time", "rf_raw", "rf_score", "view_supported", "filtered_class",
+                        "filtered_support", "decision", "decision_reason", "count_exercise",
+                        "count_phase", "count_side", "knee", "elbow", "count_warning",
+                        "total_cycles", "right_substitutions")
+                writer = csv.DictWriter(output_file, fieldnames=keys)
+                writer.writeheader()
             estimator = resources.enter_context(PoseEstimator(model, settings["detection_confidence"],
                                                 settings["presence_confidence"], settings["tracking_confidence"],
                                                 face_model=face_model if bar_y is not None else None,
@@ -53,6 +65,29 @@ def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=
                     elif last_rf_issue is not None:
                         print(f"[{state.elapsed:.2f}s] RF input restored to LEFT-only")
                     last_rf_issue = issue
+                if writer is not None:
+                    writer.writerow({
+                        "time": f"{pose.seconds:.3f}",
+                        "rf_raw": state.prediction.exercise or "Unknown",
+                        "rf_score": ("" if state.prediction.top_score is None else
+                                     f"{state.prediction.top_score:.3f}"),
+                        "view_supported": "|".join(state.geometry_compatible),
+                        "filtered_class": state.filtered_label or "Unknown",
+                        "filtered_support": ("" if state.filtered_score is None else
+                                             f"{state.filtered_score:.3f}"),
+                        "decision": state.decision.active,
+                        "decision_reason": state.decision.reason,
+                        "count_exercise": state.count.exercise or "Unknown",
+                        "count_phase": state.count.phase,
+                        "count_side": state.count.side,
+                        "knee": ("" if state.angles.Knee_Angle is None else
+                                 f"{state.angles.Knee_Angle:.2f}"),
+                        "elbow": ("" if state.angles.Elbow_Angle is None else
+                                  f"{state.angles.Elbow_Angle:.2f}"),
+                        "count_warning": state.count.warning,
+                        "total_cycles": state.completed,
+                        "right_substitutions": "|".join(state.input_quality.replaced_angles),
+                    })
                 if on_frame is not None:
                     on_frame(state)
                 if headless:
@@ -95,6 +130,10 @@ def main():
     parser.add_argument("--headless", action="store_true")
     parser.add_argument("--left-only", action="store_true",
                         help="Disable RIGHT fallback for baseline A/B testing")
+    parser.add_argument("--trace-csv", type=Path,
+                        help="Export per-frame raw RF, geometry, stable class and count state")
+    parser.add_argument("--legacy-auto", action="store_true",
+                        help="Use former AUTO recognition/counting without geometry filtering or temporal hold")
     parser.add_argument("--output", type=Path, default=Path("sessions"))
     parser.add_argument("--model", type=Path, default=Path("models/pose_landmarker_lite.task"))
     parser.add_argument("--bundle", type=Path, default=Path("artifacts/kaggle-frame-v1"))
@@ -104,7 +143,8 @@ def main():
     try:
         session, path = run(args.video if args.video is not None else args.webcam, args.model,
                             args.bundle, args.output, args.manual, args.headless, bar_y=args.bar_y,
-                            face_model=args.face_model, allow_fallback=not args.left_only)
+                            face_model=args.face_model, allow_fallback=not args.left_only,
+                            trace_csv=args.trace_csv, auto_v2=not args.legacy_auto)
     except KeyboardInterrupt:
         parser.exit(130, "Session interrupted\n")
     except (OSError, ValueError, KeyError, RuntimeError, cv2.error) as error:
