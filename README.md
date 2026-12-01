@@ -115,13 +115,20 @@ The new Russian Twist pipeline:
   **positive** RF probability than other classes. The original Random
   Forest, probabilities and its weights are not changed. Without reliable
   seated geometry or real wrist/hip/shoulder points, no twist is fabricated.
-- A three-quarter view can be used if both hips and both wrists are reliably
-  visible. Counting uses the horizontal midpoint of the two REAL wrists
-  relative to the midpoint of the REAL shoulders, with a torso-based
-  normalization floor rather than dividing by a very narrow apparent hip
-  width. It still requires a sequential
-  **center → one side → opposite side → center** cycle; returning only to
-  the first side is not counted. Widely separated hands are rejected.
+- A three-quarter view requires both real hips and shoulders and at least
+  one genuinely visible wrist. Counting prefers the measured two-wrist
+  midpoint. When a medicine ball hides one wrist, it may follow a measured
+  SINGLE wrist relative to the body **only after calibrating that wrist
+  against valid two-wrist frames**, with a robust recent correction. No
+  hidden wrist coordinate is manufactured. Without initial/recent calibration
+  or a visible wrist, counting PAUSES. This prevents the previous 113
+  right-wrist warnings (out of 284 frames) from automatically destroying
+  an entire 2-second cycle in the same-camera demo.
+  A torso-based scale (0.57 vs 0.72) corrects the compressed 3/4-view
+  motion. The side threshold (0.32) is distinct from center (0.27).
+  One count still needs a genuine sequential
+  **center → first side → opposite side → center**; a one-sided twitch
+  cannot count. If both wrists are visible but too far apart, counting pauses.
 - The demo quality scorer uses that *same* geometry and permits a controlled
   feet-raised V-sit (provided knees are bent and feet remain reasonably
   stable). It still evaluates actual bilateral torso rotation, hand reach
@@ -132,9 +139,14 @@ The new Russian Twist pipeline:
   proxy. That is NOT actual spinal rotation. Strict form scoring retains
   the earlier world-landmark requirements and seated-leg protocol.
 - `--trace-csv` now records `seated_twist_geometry`,
-  `twist_hand_offset`, `twist_measurement_warning` and
-  `twist_rotation_source`, alongside the existing timestamped
-  classification, count and form results.
+  actual **counting** `twist_hand_offset`, `twist_count_source`
+  (`both`, `single_left`, `single_right`, `uncalibrated`),
+  `twist_measurement_warning`, `twist_rotation_source` and
+  `twist_form_hand_source`, alongside existing count/form results.
+  For GOOD/BAD, the default demo profile accepts calibrated single-wrist
+  reach when the other hand is hidden, but separately marks the lower
+  evidence standard in the assessment limitations. The strict form profile
+  still cannot certify a missing wrist.
 
 Run the same video in AUTO and MANUAL to separate recognition failures
 from count/form failures:
