@@ -81,7 +81,8 @@ def main():
     parser.add_argument("--manual", help="Start recognition with this canonical exercise selected")
     parser.add_argument("--counting-config", type=Path, help="Override counting.json")
     parser.add_argument("--form", action="store_true", help="Assess observable rules on counted cycles")
-    parser.add_argument("--form-config", type=Path, help="Override form.json")
+    parser.add_argument("--form-config", type=Path,
+                        help="Override default webcam demo form profile; pass config/form.json for strict")
     parser.add_argument("--bar-y", type=float, help="Normalized horizontal bar height from top of source")
     parser.add_argument("--face-model", type=Path, default=DEFAULT_FACE)
     args = parser.parse_args()
@@ -116,7 +117,7 @@ def main():
                 counter = SessionCounter(counting_settings, visibility)
                 if args.form:
                     from exercise_analysis.form.assessment import FormAssessor
-                    form_file = args.form_config or config_dir.joinpath("form.json")
+                    form_file = args.form_config or config_dir.joinpath("form_demo.json")
                     assessor = FormAssessor(json.loads(form_file.read_text()), visibility, bar_y=args.bar_y)
             classifier = Classifier.load(args.bundle)
             raw_counts, active_counts = Counter(), Counter()
