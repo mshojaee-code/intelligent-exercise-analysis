@@ -1,6 +1,6 @@
 """Synthetic regression tests for conservative RIGHT-side occlusion fallback."""
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from exercise_analysis.classification.input_quality import inspect_input, predict_if_ready
 from exercise_analysis.classification.prediction import Prediction
@@ -9,7 +9,7 @@ from exercise_analysis.counting.cycles import SessionCounter
 from exercise_analysis.features.joint_angles import Angles, AngleFrame, extract
 from exercise_analysis.form.geometry import motion_angles
 from exercise_analysis.pose import Landmark, PoseFrame
-from exercise_analysis.session import config
+from exercise_analysis.session import Session, config
 from test_counting import frame
 
 
@@ -149,6 +149,40 @@ class BilateralFallbackTests(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0].status, "UNASSESSABLE")
         self.assertIn("right_side_fallback", results[0].unavailable)
+
+
+    def test_end_to_end_auto_recognition_and_counting_can_use_right(self):
+        classifier = Mock(predict_scored=Mock(
+            return_value=Prediction("Squat", {"Squat": .95}, .95, .7)))
+        settings = dict(config("pose"), ema_alpha=1.0)
+        session = Session(classifier, settings, config("display"))
+        left_only = Session(Mock(predict_scored=Mock(
+            return_value=Prediction("Squat", {"Squat": .95}, .95, .7))),
+            settings, config("display"), allow_fallback=False)
+        sequence = (165, 165, 165, 110, 140, 165)
+
+        def counting_angles(pose, aspect, visibility, *, side="LEFT"):
+            angle = sequence[round(pose.seconds * 10) - 1]
+            return AngleFrame(pose.seconds, Angles(None, None, None,
+                angle if side == "RIGHT" else None, None))
+
+        with patch("exercise_analysis.session.motion_angles", side_effect=counting_angles):
+            for i, _ in enumerate(sequence, 1):
+                source = person({"LEFT_KNEE": Landmark(.49, .72, .1)})
+                pose = PoseFrame(i / 10, source.landmarks)
+                state = session.step(pose, 1)
+                baseline = left_only.step(pose, 1)
+        self.assertTrue(state.input_quality.fallback_used)
+        self.assertEqual(state.input_quality.source_for["Knee"], "RIGHT")
+        self.assertEqual(state.decision.active, "Squat")
+        self.assertEqual(state.completed, 1)
+        self.assertEqual(state.count.side, "RIGHT")
+        self.assertIsNotNone(state.count.event)
+        self.assertEqual(state.quality["UNASSESSABLE"], 1)
+        self.assertEqual(baseline.decision.active, "Unknown")
+        self.assertEqual(baseline.completed, 0)
+        left_only.classifier.predict_scored.assert_not_called()
+        self.assertEqual(classifier.predict_scored.call_count, len(sequence))
 
 
 def extract_side_right(pose):
