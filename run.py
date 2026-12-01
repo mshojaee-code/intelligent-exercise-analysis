@@ -39,7 +39,9 @@ def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=
                         "count_phase", "count_side", "knee", "elbow", "count_warning",
                         "total_cycles", "right_substitutions",
                         "motion_elbow_left", "motion_elbow_right",
-                        "motion_elbow_selected", "completion_side", "completion_angle")
+                        "motion_elbow_selected", "completion_side", "completion_angle",
+                        "cycle_exercise", "quality_result", "quality_failed",
+                        "quality_unavailable", "quality_height_source")
                 writer = csv.DictWriter(output_file, fieldnames=keys)
                 writer.writeheader()
             estimator = resources.enter_context(PoseEstimator(model, settings["detection_confidence"],
@@ -106,6 +108,15 @@ def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=
                         "completion_side": state.count.completion_side or "",
                         "completion_angle": ("" if state.count.completion_angle is None else
                                              f"{state.count.completion_angle:.2f}"),
+                        "cycle_exercise": (state.count.event.exercise if state.count.event else ""),
+                        "quality_result": (state.last.status if state.count.event and state.last else ""),
+                        "quality_failed": ("|".join(state.last.failed)
+                                           if state.count.event and state.last else ""),
+                        "quality_unavailable": ("|".join(state.last.unavailable)
+                                                if state.count.event and state.last else ""),
+                        "quality_height_source": (
+                            state.last.evidence.get("pull_height_source", "")
+                            if state.count.event and state.last else ""),
                     })
                 if on_frame is not None:
                     on_frame(state)
