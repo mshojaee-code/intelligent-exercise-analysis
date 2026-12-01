@@ -32,10 +32,9 @@ Focus the window and press **H** for controls. **1–5** select Squat, Push-up,
 Pull-up, Jumping Jack or Russian Twist. **A** restores automatic recognition.
 **Q**, **Esc**, closing the window, or the end of a video finishes the session.
 Keep the whole body in view. Use a side view for squats, push-ups and pull-ups,
-and a front view for jacks and seated twists. When a required joint is not
-reliably visible, or a necessary angle cannot be measured, counting pauses
-and the preview shows a prominent camera/body-position warning identifying
-the missing joint or angle. Fix the framing and resume; prolonged tracking
+and a front view for jacks and seated twists. When a required joint is
+not reliably visible, the classifier may use a RIGHT-side backup if the
+framing checks pass; otherwise it pauses and displays the problematic joints. Fix the framing and resume; prolonged tracking
 gaps reset an incomplete repetition. This is a visibility and approximate
 viewpoint check, not a guarantee that projected 2D angles are anatomically exact.
 
@@ -47,34 +46,50 @@ its path. Use `--output DIR` to change the directory, or `--headless` to process
 without a window. The app reads the pose asset and classifier from disk and
 requires no network at runtime. [CSV fields and example](docs/session_reporting.md)
 
-### Automatic recognition: required angles and counting
+### Automatic recognition: left angles, right-side occlusion backup and counting
 
-The Random Forest uses **all five LEFT-side raw angles** (shoulder, elbow, hip,
-knee, ankle) to distinguish *any* of the five exercises. Its input requires
-reliably visible LEFT shoulder, elbow, wrist, hip, knee and ankle landmarks.
-In automatic mode, a missing, low-visibility, off-frame or geometrically
-unmeasurable input blocks the RF call; the video overlays the missing angles
-and affected joints. Automatic recognition becomes `Unknown`, and no
-repetition progresses until recognition and the exercise-specific counting
-measurements are valid again. Prolonged gaps reset incomplete cycles, not
-completed totals.
+The existing random forest was trained on five **LEFT** raw 2D angles
+(shoulder, elbow, hip, knee and ankle). By default the extractor tries LEFT
+first. When a left angle is unavailable, the program checks for reliable
+**head-to-feet framing evidence**, verifies that no reported left joint has
+left the frame, and calculates the **corresponding complete RIGHT-side angle**
+from right-side joints. Only the unavailable LEFT features are substituted.
+The forest is never called if any of the five feature slots remain missing.
 
-If all five angles are present but the RF confidence or vote consensus is
-insufficient, the interface instead shows **EXERCISE NOT CONFIRMED** and the
-actual recognition reason. Visibility alone cannot guarantee an accurate
-classification: camera perspective, feature distribution and the current
-model's thresholds can also cause mistakes. Manual exercise selection remains
-available and uses the existing exercise-specific counting requirements.
-For testing recognition, run without `--manual`:
+**Framing is only a conservative proxy for possible occlusion**, not proof
+that a hidden LEFT limb is actually present or that a RIGHT-side angle equals
+its LEFT counterpart. Model quality can fall on asymmetric movement, especially
+Russian Twists. We do not change the existing trained model or claim validated
+accuracy from synthetic unit tests.
+
+For Squat, Push-up and Pull-up, the counter can also use its own RIGHT-side
+knee/elbow angle and right-side body geometry, with a separate EMA. When the
+counting side changes mid-repetition, the unfinished cycle resets rather than
+risking a false repetition. Jumping Jack and Russian Twist still **require both
+sides simultaneously** to measure foot span or hand travel. Backing up RF
+features alone cannot restore those missing bilateral counting measurements.
+Completed cycle totals are preserved.
+
+The dashboard reports the exact angles substituted from the RIGHT, the
+exercise decision, counting warnings, and the total completed cycles.
+Right-counted flexion cycles are included in totals but are marked
+UNASSESSABLE for optional form grading, rather than fabricating a GOOD grade.
+
+**Compare the same recorded clip using both modes**, with automatic
+recognition (do not pass `--manual`):
 
 ```bash
-python run.py --video /path/to/exercise.mp4
-python run.py --webcam 0
+python run.py --video /path/to/squat.mp4 --headless --output sessions/with_backup
+python run.py --video /path/to/squat.mp4 --left-only --headless --output sessions/left_only
+python run.py --video /path/to/squat.mp4
 ```
 
-The large number on the dashboard is **TOTAL CYCLES** (regardless of form
-quality). The optional GOOD/ BAD / UNASSESSABLE form feedback has not been
-changed as part of this recognition/counting update.
+The `--left-only` switch disables all right-side substitutions and provides
+an unchanged left-only comparison. Use the two session CSVs and console
+messages to compare counted cycles and how often the RF feature vector was
+blocked. For a live preview, omit `--headless`. A full local-video evaluation
+with known exercise labels and counted repetitions remains necessary before
+calling the fallback an accuracy improvement.
 
 ### Validate local recordings on Ubuntu
 
