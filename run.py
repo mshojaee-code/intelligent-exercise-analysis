@@ -11,6 +11,8 @@ import cv2
 
 from exercise_analysis.capture.video import open_frames
 from exercise_analysis.classification.bundle import Classifier
+from exercise_analysis.confidence.auto_tracking import seated_twist_geometry
+from exercise_analysis.counting.cycles import measurement
 from exercise_analysis.pose.mediapipe_adapter import DEFAULT_FACE, PoseEstimator
 from exercise_analysis.session import Session, config
 from exercise_analysis.ui.dashboard import render
@@ -41,7 +43,9 @@ def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=
                         "motion_elbow_left", "motion_elbow_right",
                         "motion_elbow_selected", "completion_side", "completion_angle",
                         "cycle_exercise", "quality_result", "quality_failed",
-                        "quality_unavailable", "quality_height_source")
+                        "quality_unavailable", "quality_height_source",
+                        "seated_twist_geometry", "twist_hand_offset",
+                        "twist_measurement_warning", "twist_rotation_source")
                 writer = csv.DictWriter(output_file, fieldnames=keys)
                 writer.writeheader()
             estimator = resources.enter_context(PoseEstimator(model, settings["detection_confidence"],
@@ -70,6 +74,11 @@ def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=
                         print(f"[{state.elapsed:.2f}s] RF input restored to LEFT-only")
                     last_rf_issue = issue
                 if writer is not None:
+                    twist_offset, twist_warning = measurement(
+                        "Russian Twist", pose, state.angles, session.counter.config,
+                        session.visibility, width / height)
+                    seated = seated_twist_geometry(
+                        pose, width / height, session.visibility)
                     writer.writerow({
                         "time": f"{pose.seconds:.3f}",
                         "rf_raw": state.prediction.exercise or "Unknown",
@@ -116,6 +125,13 @@ def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=
                                                 if state.count.event and state.last else ""),
                         "quality_height_source": (
                             state.last.evidence.get("pull_height_source", "")
+                            if state.count.event and state.last else ""),
+                        "seated_twist_geometry": int(seated),
+                        "twist_hand_offset": (f"{twist_offset:.3f}"
+                                              if twist_offset is not None else ""),
+                        "twist_measurement_warning": twist_warning,
+                        "twist_rotation_source": (
+                            state.last.evidence.get("twist_rotation_source", "")
                             if state.count.event and state.last else ""),
                     })
                 if on_frame is not None:
