@@ -57,6 +57,11 @@ def render(bgr, pose, state, visibility, source, help_open=False, *, bar_y=None)
         title = "RF INPUT INCOMPLETE - COUNTING PAUSED"
         details = quality.angles_text
         action = quality.action_text
+    elif quality is not None and quality.fallback_used and state.decision.mode == "Auto":
+        title = ("RIGHT-SIDE RF FALLBACK - WAITING FOR CLASS"
+                 if state.decision.active == "Unknown" else "RIGHT-SIDE RF FALLBACK ACTIVE")
+        details = "Substituted: " + ", ".join(quality.replaced_angles)
+        action = state.count.warning or ("Prediction: " + state.decision.active)
     elif state.decision.mode == "Auto" and state.decision.active == "Unknown" and state.decision.reason in (
             "Low score", "Small score margin", "Split vote", "Need horizontal torso"):
         title = "EXERCISE NOT CONFIRMED - COUNTING PAUSED"
@@ -66,6 +71,10 @@ def render(bgr, pose, state, visibility, source, help_open=False, *, bar_y=None)
         title = "COUNTING PAUSED"
         details = state.count.warning
         action = "Check the required joints and camera view"
+    elif state.count.side == "RIGHT" and state.count.exercise:
+        title = "RIGHT-SIDE COUNTING ACTIVE"
+        details = "Measured RIGHT side as a LEFT-side proxy"
+        action = "Experimental fallback; count cycle may reset on a side change"
     if title:
         cv2.rectangle(canvas, (28, 68), (703, 205), (26, 31, 114), -1)
         cv2.rectangle(canvas, (28, 68), (703, 205), CORAL, 2)
@@ -108,7 +117,7 @@ def render(bgr, pose, state, visibility, source, help_open=False, *, bar_y=None)
         text(canvas, "--" if value is None else f"{value:.0f} deg", x, 495, .57)
 
     cv2.rectangle(canvas, (20, 517), (1099, 590), PANEL, -1)
-    accent = CORAL if not state.tracking or (state.decision.mode == "Auto" and quality is not None and not quality.ready) else AMBER if state.count.warning else MINT
+    accent = CORAL if not state.tracking or (state.decision.mode == "Auto" and quality is not None and not quality.ready) else AMBER if state.count.warning or (quality is not None and quality.fallback_used) else MINT
     cv2.rectangle(canvas, (20, 517), (25, 590), accent, -1)
     text(canvas, "FEEDBACK", 38, 541, .4, MUTED)
     text(canvas, state.feedback, 38, 574, .75, INK, 645)
