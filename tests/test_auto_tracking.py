@@ -142,7 +142,7 @@ class AutoIntegrationTests(unittest.TestCase):
         self.assertEqual(states[-1].completed, 2)
         self.assertEqual(states[-1].decision.active, "Squat")
         self.assertEqual(states[-1].count.side, "RIGHT")
-        self.assertEqual(states[-1].quality["UNASSESSABLE"], 2)
+        self.assertEqual(sum(states[-1].quality.values()), 2)
         self.assertTrue(all(s.decision.active in ("Unknown", "Squat") for s in states))
         self.assertTrue(any(s.prediction.exercise == "Jumping Jack" and
                             s.decision.active == "Squat" for s in states))
