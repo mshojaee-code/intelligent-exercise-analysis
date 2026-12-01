@@ -74,6 +74,7 @@ def main():
     parser.add_argument("--config", type=Path, help="Override the bundled pose.json")
     parser.add_argument("--headless", action="store_true", help="Process frames without a window")
     parser.add_argument("--recognize", action="store_true", help="Enable the offline exercise classifier")
+    parser.add_argument("--left-only", action="store_true", help="Disable RIGHT fallback for A/B testing")
     parser.add_argument("--bundle", type=Path, default=Path("artifacts/kaggle-frame-v1"))
     parser.add_argument("--recognition-config", type=Path, help="Override recognition.json")
     parser.add_argument("--count", action="store_true", help="Enable recognition and count movement cycles")
@@ -133,7 +134,8 @@ def main():
                 smooth = ema.update(raw)
                 canvas = render(frame, pose, raw, smooth, visibility, recognition=args.recognize, counting=args.count, form=args.form)
                 if args.recognize:
-                    quality, prediction = predict_if_ready(classifier, pose, raw, visibility)
+                    quality, prediction = predict_if_ready(classifier, pose, raw, visibility,
+                                                           allow_fallback=not args.left_only)
                     h, w = frame.bgr.shape[:2]
                     upright = horizontal_torso(projected(pose, w / h, visibility)) is False
                     decision = controls.update(frame.seconds, prediction, upright=upright)
