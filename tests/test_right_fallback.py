@@ -128,7 +128,7 @@ class BilateralFallbackTests(unittest.TestCase):
         self.assertIsNone(state.event)
         self.assertEqual(state.total, 1)
 
-    def test_form_grading_not_fabricated_for_right_counted_cycle(self):
+    def test_short_right_counted_cycle_still_requires_quality_coverage(self):
         from exercise_analysis.form.assessment import FormAssessor
         assessor = FormAssessor(config("form"), .5)
         counter = SessionCounter(config("counting"), .5)
@@ -148,7 +148,9 @@ class BilateralFallbackTests(unittest.TestCase):
                 results.append(result)
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0].status, "UNASSESSABLE")
-        self.assertIn("right_side_fallback", results[0].unavailable)
+        self.assertIn("cycle_coverage", results[0].unavailable)
+        self.assertNotIn("right_side_fallback", results[0].unavailable)
+        self.assertTrue(results[0].evidence["right_side_fallback"])
 
 
     def test_end_to_end_auto_recognition_and_counting_can_use_right(self):
