@@ -42,10 +42,27 @@ def _plausible(name, pose, side, aspect, visibility):
     dy = shoulder.y - hip.y
     if not isfinite(dx) or not isfinite(dy) or abs(dy) < .7 * abs(dx):
         return False
-    if name == "Pull-up":
-        wrist = pose.landmarks.get(side + "_WRIST")
-        if wrist is None or wrist.y > shoulder.y - .16 * abs(dy):
+    if name == "Squat":
+        # A person suspended from an overhead bar can look like a vertical
+        # standing squat to the RF, particularly across edited camera cuts.
+        # When BOTH independently observed wrists stay at/above the shoulder
+        # line, it is not a suitable regular bodyweight-squat viewpoint.
+        overhead = []
+        for limb in ("LEFT", "RIGHT"):
+            arm_shoulder = pose.landmarks.get(limb + "_SHOULDER")
+            wrist = pose.landmarks.get(limb + "_WRIST")
+            if arm_shoulder is None or wrist is None:
+                break
+            if (not arm_shoulder.reliable(visibility)
+                    or not wrist.reliable(visibility)
+                    or not 0 <= wrist.y <= 1):
+                break
+            overhead.append(wrist.y <= arm_shoulder.y + .05 * abs(dy))
+        if len(overhead) == 2 and all(overhead):
             return False
+    # Pull-up overhead grip was already validated by measurement(), using
+    # either *real* wrist with a small pull-up-specific perspective tolerance.
+    # Do not impose a second, incompatible, stricter wrist gate here.
     return True
 
 
