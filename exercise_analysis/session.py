@@ -43,7 +43,11 @@ class Snapshot:
 
 
 class Session:
-    def __init__(self, classifier, pose_settings, display_settings, *, bar_y=None, allow_fallback=True, auto_v2=True):
+    def __init__(self, classifier, pose_settings, display_settings, *, bar_y=None, allow_fallback=True,
+                 auto_v2=True, form_profile="demo"):
+        if form_profile not in ("demo", "strict"):
+            raise ValueError("Form profile must be 'demo' or 'strict'")
+        self.form_profile = form_profile
         self.classifier = classifier
         self.allow_fallback = allow_fallback
         self.auto_v2 = auto_v2
@@ -56,7 +60,8 @@ class Session:
         self.auto_tracker = CycleAwareTracker()
         counting = config("counting")
         self.counter = SessionCounter(counting, self.visibility)
-        self.assessor = FormAssessor(config("form"), self.visibility, bar_y=bar_y)
+        self.assessor = FormAssessor(config("form_demo" if form_profile == "demo" else "form"),
+                                     self.visibility, bar_y=bar_y)
         self.durations = dict.fromkeys(self.exercises, 0.)
         self.session_id = uuid4().hex
         self.start = self.previous_time = self.previous_active = self.last = None
