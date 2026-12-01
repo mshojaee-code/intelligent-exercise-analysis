@@ -66,6 +66,8 @@ class InputQuality:
     @property
     def action_text(self) -> str:
         if not self.fallback_allowed and not self.ready:
+            if self.full_body:
+                return "RIGHT fallback disabled or LEFT side leaves frame; show LEFT joints"
             return "Show whole body (head to feet) and keep joints inside frame"
         if self.unreliable_joints:
             names = ", ".join(joint.removeprefix("LEFT_").replace("_", " ")
@@ -84,7 +86,7 @@ class InputQuality:
         return dict(zip(ANGLE_JOINTS, self.sources))
 
 
-def inspect_input(pose: PoseFrame, raw: RawAngleFrame, min_visibility: float) -> InputQuality:
+def inspect_input(pose: PoseFrame, raw: RawAngleFrame, min_visibility: float, *, allow_fallback=True) -> InputQuality:
     """Fill unavailable left features from right only if framing permits it."""
     if not 0 <= min_visibility <= 1:
         raise ValueError("Visibility threshold must be between zero and one")
@@ -106,7 +108,7 @@ def inspect_input(pose: PoseFrame, raw: RawAngleFrame, min_visibility: float) ->
                  and FRAME_MARGIN <= pose.landmarks[name].y <= 1 - FRAME_MARGIN)
         for name in unreliable
     )
-    allow_right = framed and not cropped_left
+    allow_right = allow_fallback and framed and not cropped_left
     right = extract_side(pose, min_visibility, "RIGHT") if allow_right else None
     right_invalid = set()
     if allow_right:
@@ -133,9 +135,9 @@ def inspect_input(pose: PoseFrame, raw: RawAngleFrame, min_visibility: float) ->
                         tuple(replaced), framed, allow_right)
 
 
-def predict_if_ready(classifier, pose: PoseFrame, raw: RawAngleFrame, min_visibility: float):
+def predict_if_ready(classifier, pose: PoseFrame, raw: RawAngleFrame, min_visibility: float, *, allow_fallback=True):
     """Use a full five-angle vector or abstain; never feed None to the forest."""
-    quality = inspect_input(pose, raw, min_visibility)
+    quality = inspect_input(pose, raw, min_visibility, allow_fallback=allow_fallback)
     if not quality.ready:
         return quality, Prediction(None, {}, None, None)
     return quality, classifier.predict_scored(quality.features)
