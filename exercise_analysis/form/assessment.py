@@ -425,8 +425,10 @@ class FormAssessor:
                 clearance = None
                 margin = hang_margin = self.cfg["pull_bar_margin_image_heights"]
             if endpoint:
-                values["chin_in_hang"] = (None if clearance is None
-                                           else float(clearance <= -hang_margin))
+                # A missing or ambiguous hang must NOT become a confident
+                # BAD: preserve strict protocol's abstention semantics.
+                values["chin_in_hang"] = (1. if clearance is not None
+                                          and clearance <= -hang_margin else None)
             if state.phase == "Upper":
                 values["chin_over_bar"] = (None if clearance is None or abs(clearance) < margin
                                            else float(clearance >= margin))
