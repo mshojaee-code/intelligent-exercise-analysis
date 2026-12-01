@@ -243,7 +243,10 @@ class FormTests(unittest.TestCase):
         self.assertIn("jack_open_hip_widths", result.failed)
 
     def test_twist_projection_at_inclusive_boundaries(self):
-        for value in (.35, .90, 0, -.90, -.35):
+        # The new shoulder-anchored counting normalisation has a narrower
+        # physical center zone than the old hip-only proxy. End at true
+        # center; quality still evaluates the original strict reach rules.
+        for value in (.35, .90, 0, -.90, 0):
             result = self.step("Russian Twist", value)
         self.assertEqual(result.status, "UNASSESSABLE")
         self.assertEqual(result.cycle.number, 1)
