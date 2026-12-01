@@ -37,18 +37,21 @@ def _angle(a, b, c):
     return min(difference, 360 - difference)
 
 
-def extract(pose: PoseFrame, min_visibility: float) -> RawAngleFrame:
+def extract_side(pose: PoseFrame, min_visibility: float, side: str) -> RawAngleFrame:
+    """Extract the same unsigned 2D angle schema from one *whole* anatomical side."""
     if not 0 <= min_visibility <= 1:
         raise ValueError("Visibility threshold must be between zero and one")
+    if side not in ("LEFT", "RIGHT"):
+        raise ValueError("side must be LEFT or RIGHT")
 
-    def left(name):
-        point = pose.landmarks.get("LEFT_" + name)
+    def joint(name):
+        point = pose.landmarks.get(side + "_" + name)
         if point and point.reliable(min_visibility):
             return point.x, point.y
         return None
 
     shoulder, elbow, wrist, hip, knee, ankle = map(
-        left, ("SHOULDER", "ELBOW", "WRIST", "HIP", "KNEE", "ANKLE")
+        joint, ("SHOULDER", "ELBOW", "WRIST", "HIP", "KNEE", "ANKLE")
     )
     below = None if ankle is None else (ankle[0], ankle[1] + 0.1)
     return RawAngleFrame(pose.seconds, Angles(
@@ -58,3 +61,8 @@ def extract(pose: PoseFrame, min_visibility: float) -> RawAngleFrame:
         Knee_Angle=_angle(hip, knee, ankle),
         Ankle_Angle=_angle(knee, ankle, below),
     ))
+
+
+def extract(pose: PoseFrame, min_visibility: float) -> RawAngleFrame:
+    """Legacy training-compatible LEFT-only features."""
+    return extract_side(pose, min_visibility, "LEFT")
