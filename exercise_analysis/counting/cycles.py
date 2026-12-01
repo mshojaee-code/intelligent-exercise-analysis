@@ -142,8 +142,22 @@ def measurement(exercise, pose, angles, config, visibility, aspect, *, side="LEF
         if exercise == "Push-up" and not horizontal_torso(
                 {"LEFT_HIP": hip, "LEFT_SHOULDER": shoulder}):
             return None, "Need horizontal torso"
-        if exercise == "Pull-up" and points[side + "_WRIST"][1] >= shoulder[1]:
-            return None, "Need visible overhead grip"
+        if exercise == "Pull-up":
+            # A frontal or slightly oblique pull-up is valid as long as an
+            # actual measured wrist remains near/above shoulder height. Pose
+            # trackers often project the wrist a few pixels below the shoulder
+            # at the top of a pull-up or occlude one hand behind the bar.
+            # Do NOT synthesize an arm: the selected side still needs a
+            # complete, reliable shoulder/elbow/wrist angle.
+            slack = config["Pull-up"].get("grip_below_shoulder_torsos", 0.) * torso
+            grips = [points[side + "_WRIST"][1] <= shoulder[1] + slack]
+            other_wrist, _ = get(other + "_WRIST", required=False)
+            if other_wrist is not None:
+                other_shoulder, _ = get(other + "_SHOULDER", required=False)
+                reference = other_shoulder[1] if other_shoulder is not None else shoulder[1]
+                grips.append(other_wrist[1] <= reference + slack)
+            if not any(grips):
+                return None, "Need visible overhead grip"
         angle = angles.Knee_Angle if exercise == "Squat" else angles.Elbow_Angle
         if angle is None or not isfinite(angle):
             angle_name = "Knee" if exercise == "Squat" else "Elbow"
