@@ -32,11 +32,13 @@ def internal(a, vertex, b):
     return degrees(acos(max(-1., min(1., cosine))))
 
 
-def motion_angles(pose, aspect, visibility):
-    """Separate EMA input for the FSMs. This frame cannot enter the raw classifier."""
+def motion_angles(pose, aspect, visibility, *, side="LEFT"):
+    """Counting angles for one anatomical side; smoothed separately for each side."""
+    if side not in ("LEFT", "RIGHT"):
+        raise ValueError("side must be LEFT or RIGHT")
     get = projected(pose, aspect, visibility).get
-    elbow = internal(get("LEFT_SHOULDER"), get("LEFT_ELBOW"), get("LEFT_WRIST"))
-    knee = internal(get("LEFT_HIP"), get("LEFT_KNEE"), get("LEFT_ANKLE"))
+    elbow = internal(get(side + "_SHOULDER"), get(side + "_ELBOW"), get(side + "_WRIST"))
+    knee = internal(get(side + "_HIP"), get(side + "_KNEE"), get(side + "_ANKLE"))
     return AngleFrame(pose.seconds, Angles(None, elbow, None, knee, None))
 
 
