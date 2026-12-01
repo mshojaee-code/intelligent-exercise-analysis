@@ -67,13 +67,20 @@ class TwistEvidence:
         shift = (shoulder_mid - hip_mid) / torso if torso else None
         if at_start and shift is not None:
             self.neutral_2d = shift
-        if at_start and self.neutral is not None:
-            # Positive z points away from the front camera. Average the two sides.
-            shoulders = [world[s+"_SHOULDER"] for s in ("LEFT", "RIGHT")]
-            hips = [world[s+"_HIP"] for s in ("LEFT", "RIGHT")]
-            dy = sum(h[1]-s[1] for h, s in zip(hips, shoulders))
-            dz = sum(s[2]-h[2] for h, s in zip(hips, shoulders))
-            values["twist_start_lean_deg"] = degrees(atan2(dz, dy)) if dy > 0 else None
+        if at_start and (self.neutral is not None
+                         or cfg.get("twist_allow_2d_rotation_proxy", 0)):
+            # True world-frame 3D torso lean is independently measurable
+            # even if shoulder/hip transverse headings are degenerate.
+            keys = tuple(s + "_" + joint for s in ("LEFT", "RIGHT")
+                         for joint in ("SHOULDER", "HIP"))
+            if all(key in world for key in keys):
+                shoulders = [world[s+"_SHOULDER"] for s in ("LEFT", "RIGHT")]
+                hips = [world[s+"_HIP"] for s in ("LEFT", "RIGHT")]
+                dy = sum(h[1]-s[1] for h, s in zip(hips, shoulders))
+                dz = sum(s[2]-h[2] for h, s in zip(hips, shoulders))
+                values["twist_start_lean_deg"] = degrees(atan2(dz, dy)) if dy > 0 else None
+            else:
+                values["twist_start_lean_deg"] = None
         shoulder_turn = delta = None
         if headings is not None and self.neutral is not None:
             shoulder_turn = remainder(headings[0] - self.neutral[0], 360)
