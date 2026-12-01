@@ -309,6 +309,8 @@ class CountState:
     side: str = "LEFT"
     completion_side: str | None = None
     completion_angle: float | None = None
+    twist_offset: float | None = None
+    twist_source: str = ""
 
 
 class SessionCounter:
@@ -338,6 +340,7 @@ class SessionCounter:
         self.measure_side = None
         self.alternate_started = None
         self.alternate_frames = 0
+        self.twist_tracking = TwistWristTracker()
 
     def reset_alternate(self):
         self.alternate_started = None
@@ -360,6 +363,7 @@ class SessionCounter:
             self.machines[self.active].reset()
             self.active = self.measure_side = None
             self.reset_alternate()
+            self.twist_tracking.reset()
         name = decision.active
         warning = ""
         if name == "Unknown":
@@ -375,6 +379,7 @@ class SessionCounter:
                 self.machines[name].reset()
                 self.measure_side = None
                 self.reset_alternate()
+                self.twist_tracking.reset()
         else:
             self.candidate = None
 
@@ -390,9 +395,16 @@ class SessionCounter:
         self.measure_side = current_side
         event = None
         completion_side = completion_angle = None
+        twist_offset = None
+        twist_source = ""
         if not warning:
-            value, warning = measurement(self.active, pose, smooth.angles, self.config,
-                                         self.visibility, aspect, side=current_side)
+            if self.active == "Russian Twist":
+                value, warning, twist_source = self.twist_tracking.observe(
+                    pose, self.config, self.visibility, aspect)
+                twist_offset = value
+            else:
+                value, warning = measurement(self.active, pose, smooth.angles, self.config,
+                                             self.visibility, aspect, side=current_side)
             if value is not None:
                 self.last_valid = now
                 start = machine.observe(value, now)
@@ -446,4 +458,4 @@ class SessionCounter:
             self.reset_alternate()
         return CountState(self.active, machine.phase, machine.progress, self.totals[self.active],
                           warning, event, machine.started, current_side,
-                          completion_side, completion_angle)
+                          completion_side, completion_angle, twist_offset, twist_source)
