@@ -206,6 +206,51 @@ Each run writes CSV and JSON results with links to the application session
 summaries. Human counts and form annotations are optional.
 [Sample manifest](examples/validation_manifest.csv) · [Collection, Ubuntu checks and metric definitions](docs/real_video_validation.md)
 
+### Webcam demo vs strict quality assessment (all five exercises)
+
+The regular `python run.py` / `python run.py --webcam 0` now uses **demo**
+form scoring by default. This is a conservative *engineering calibration for
+a classroom webcam demo*, **not a validated biomechanical standard**. The
+original strict scoring file is preserved unchanged; compare the exact same
+recording (counting and exercise identification do not change):
+
+```bash
+python run.py --video /path/to/exercise.mp4 --form-profile demo
+python run.py --video /path/to/exercise.mp4 --form-profile strict
+python run.py --webcam 0 --form-profile demo
+```
+
+| Form check | Strict | Demo | Note |
+| --- | ---: | ---: | --- |
+| Squat: thigh angle from horizontal (maximum) | 10° | 20° | Still needs observed depth and upright endpoints |
+| Squat: standing knee (minimum) | 160° | 155° | Heel-drift optional limit 0.15→0.23 torso |
+| Push-up: bottom elbow (maximum) | 100° | 130° | Deep enough still requires a genuine counted flexion cycle |
+| Push-up: body line (minimum) | 165° | 158° | Knee extension 150°→145°, endpoint elbow 155°→150° |
+| Pull-up: arm extension (minimum) | 150° | 145° | Visible bar, calibrated chin and return hang remain necessary |
+| Pull-up: swing (maximum) | 0.50 | 0.65 | In units of torso length |
+| Jumping Jack: fully open feet (minimum) | 2.0 | 1.8 | Hip widths; overhead requirement also slightly relaxed |
+| Jumping Jack: arm/leg mismatch (maximum) | 35% | 50% | Still requires overhead reach and closed return |
+| Russian Twist: verified yaw to each side (minimum) | 15° | 10° | Still needs both sides and measurable world landmarks |
+| Russian Twist: return-to-center yaw (maximum) | 10° | 15° | Seated-leg and hand-reach thresholds modestly relaxed |
+
+For robustness, demo mode allows slightly less pose coverage (65% vs 75%),
+while still requiring at least five valid cycle frames. For Push-up only,
+a **missing** toe/wrist knee-clearance proxy can be tolerated if both the
+independently observed straight-knee and body-line measurements pass.
+A **measured failure** of knee clearance still gives BAD. The unavailable
+proxy remains recorded, never fabricated. Unclear required joints,
+unverified pull-up bar/chin or other missing essential evidence may still
+produce UNASSESSABLE. These are quality-scoring changes **only**: the
+Random Forest, recognition confidence, repetitions and their timestamps,
+view-geometry gates and movement-count thresholds are unchanged.
+
+Form configuration files:
+`exercise_analysis/config/form_demo.json` (new demo defaults) and
+`exercise_analysis/config/form.json` (original strict). The standalone
+`python -m exercise_analysis.ui.pose_demo --form` also defaults to the demo
+profile; pass `--form-config exercise_analysis/config/form.json` there
+for strict scoring.
+
 ### What GOOD means
 
 The app judges the parallel bodyweight squat, standard full push-up, strict
