@@ -31,7 +31,7 @@
   "jack_closed_hip_widths": 1.5,
   "jack_mismatch_fraction": 0.5,
   "twist_center_hip_widths": 0.27,
-  "twist_reach_hip_widths": 0.36,
+  "twist_reach_hip_widths": 0.32,
   "twist_hand_gap_hip_widths": 2.4,
   "allow_missing_push_knee_clearance": 1,
   "pull_allow_front_view": 1,
