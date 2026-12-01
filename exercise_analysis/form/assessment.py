@@ -106,6 +106,38 @@ def preferred_form_side(points, exercise, count_side):
     return other if alternate == len(required) and alternate > primary else count_side
 
 
+def pullup_nose_grip_clearance(points):
+    """Image-height difference between a *measured* hand and nose.
+
+    Positive means the visible NOSE is higher than the grip. This is a
+    classroom demo proxy, NOT a measured chin and NOT a located bar.
+    Never extrapolate missing landmarks or evaluate wrists far below the
+    shoulders. When hands disagree wildly, the grip line is uncertain.
+    """
+    nose = points.get("NOSE")
+    shoulders = [points.get(side + "_SHOULDER") for side in ("LEFT", "RIGHT")]
+    grips = []
+    for side in ("LEFT", "RIGHT"):
+        wrist = points.get(side + "_WRIST")
+        shoulder = points.get(side + "_SHOULDER")
+        hip = points.get(side + "_HIP")
+        if wrist is None or shoulder is None or hip is None:
+            continue
+        torso = dist(shoulder, hip)
+        if torso and wrist[1] <= shoulder[1] + .15 * torso:
+            grips.append(wrist[1])
+    if nose is None or not grips:
+        return None
+    if len(grips) == 2:
+        torso_sizes = [dist(shoulders[i], points.get(("LEFT", "RIGHT")[i] + "_HIP"))
+                       for i in range(2)
+                       if shoulders[i] is not None
+                       and points.get(("LEFT", "RIGHT")[i] + "_HIP") is not None]
+        if torso_sizes and abs(grips[0] - grips[1]) > .35 * max(torso_sizes):
+            return None
+    return min(grips) - nose[1]
+
+
 def overhead(points, shoulder_y, wrist_y, margin):
     eyes = [points.get(side + "_EYE") for side in ("LEFT", "RIGHT")]
     if None in eyes:
@@ -265,6 +297,7 @@ class FormAssessor:
         self.frames = self.valid = 0
         self.right_fallback_seen = False
         self.form_side = None
+        self.pull_proxy_seen = False
         self.metrics = {}
         self.start_heel = self.start_hip_x = None
         self.twist = TwistEvidence()
@@ -353,8 +386,14 @@ class FormAssessor:
             opposite_shoulder = points.get("RIGHT_SHOULDER")
             opposite_hip = points.get("RIGHT_HIP")
             limit = self.cfg["max_side_width_over_torso"] * dist(shoulder, hip)
-            if side == "LEFT":
-                # Keep the original quality view check unchanged when we can.
+            if state.exercise == "Pull-up" and self.cfg.get("pull_allow_front_view", 0):
+                # Full-face pull-ups have visible grip and upper body but can
+                # exceed the squat/push-up SIDE-view shoulder-width cutoff.
+                # Mandatory single-side landmarks were verified above.
+                valid_view = True
+            elif side == "LEFT":
+                # Preserve the strict side-view check for squat, push-up and
+                # the opt-in strict pull-up protocol.
                 valid_view = (opposite_shoulder is not None and opposite_hip is not None
                               and abs(shoulder[0]-opposite_shoulder[0]) <= limit
                               and abs(hip[0]-opposite_hip[0]) <= limit)
@@ -365,13 +404,31 @@ class FormAssessor:
         if state.exercise == "Pull-up":
             # In the start/return hang the chin must be clearly below the supplied bar.
             chin = pose.chin_y
-            clearance = None if self.bar_y is None or chin is None or not 0 <= chin <= 1 else self.bar_y - chin
-            margin = self.cfg["pull_bar_margin_image_heights"]
+            calibrated = self.bar_y is not None and chin is not None and 0 <= chin <= 1
+            if calibrated:
+                clearance = self.bar_y - chin
+                margin = self.cfg["pull_bar_margin_image_heights"]
+                hang_margin = margin
+            elif self.bar_y is None and self.cfg.get("pull_allow_nose_grip_proxy", 0):
+                # No bar/face calibration: report a *separate provenance* and
+                # infer only an approximate head-above-grip from real POSE
+                # landmarks. Never claim this is literal chin-over-bar.
+                clearance = pullup_nose_grip_clearance(raw_points)
+                margin = self.cfg.get("pull_proxy_top_margin", .015)
+                hang_margin = self.cfg.get("pull_proxy_hang_margin", .025)
+                if clearance is not None:
+                    self.pull_proxy_seen = True
+                    self.metrics.setdefault("pull_nose_over_grip", Metric()).add(
+                        clearance, "max_pair")
+            else:
+                clearance = None
+                margin = hang_margin = self.cfg["pull_bar_margin_image_heights"]
             if endpoint:
-                values["chin_in_hang"] = 1. if clearance is not None and clearance <= -margin else None
+                values["chin_in_hang"] = (None if clearance is None
+                                           else float(clearance <= -hang_margin))
             if state.phase == "Upper":
                 values["chin_over_bar"] = (None if clearance is None or abs(clearance) < margin
-                                           else float(clearance > 0))
+                                           else float(clearance >= margin))
             if pose.seconds == started and valid_view:
                 self.start_hip_x = hip[0]
             values["pull_max_swing_torsos"] = (None if self.start_hip_x is None else
@@ -458,7 +515,12 @@ class FormAssessor:
                         measurement_side=self.form_side,
                         missing_knee_clearance_tolerated=(
                             allow_missing_clearance and "push_knee_clearance_torsos" in unavailable
-                        ))
+                        ),
+                        pull_height_source=("nose_vs_wrist_proxy" if name == "Pull-up"
+                                            and self.pull_proxy_seen else
+                                            "calibrated_chin" if name == "Pull-up"
+                                            and self.bar_y is not None else
+                                            "unavailable" if name == "Pull-up" else None))
         if self.valid < self.cfg["min_valid_frames"] or self.valid < self.cfg["min_coverage"] * self.frames:
             unavailable.append("cycle_coverage")
             status, feedback = "UNASSESSABLE", "Insufficient reliable cycle coverage"
@@ -477,7 +539,15 @@ class FormAssessor:
             status, feedback = "UNASSESSABLE", "Show required joints and the prescribed view"
         else:
             status, feedback = "GOOD", "Protocol targets met"
-        return Assessment(event, status, satisfied, failed, unavailable, feedback, evidence, LIMITATIONS[name])
+        if name == "Pull-up" and self.pull_proxy_seen:
+            if status == "GOOD":
+                feedback = "Demo proxy passed (face above grip; bar not calibrated)"
+            limitation = (LIMITATIONS[name] +
+                          " DEMO ONLY: used measured nose vs wrist height; "
+                          "this does not verify chin crossing the physical bar.")
+        else:
+            limitation = LIMITATIONS[name]
+        return Assessment(event, status, satisfied, failed, unavailable, feedback, evidence, limitation)
 
     def update(self, state, pose, smooth, aspect, *,
                motion_left=None, motion_right=None):
