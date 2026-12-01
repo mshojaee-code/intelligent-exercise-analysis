@@ -59,7 +59,7 @@ def seated_twist_geometry(pose, aspect, visibility):
         f = (ankle.x * aspect, ankle.y)
         torso = hypot(h[0] - a[0], h[1] - a[1])
         bend = internal(h, k, f)
-        if torso and bend is not None and bend <= 145 and (
+        if torso and bend is not None and bend <= 165 and (
             abs(k[1] - h[1]) <= 1.0 * torso
             and min(k[1] - h[1], f[1] - h[1]) >= -0.65 * torso
             and (max(abs(k[0] - h[0]), abs(f[0] - h[0])) >= .29 * torso)
