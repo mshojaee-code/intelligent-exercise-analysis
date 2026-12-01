@@ -16,12 +16,12 @@ from exercise_analysis.session import Session, config
 from exercise_analysis.ui.dashboard import render
 
 
-def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=None, bar_y=None, face_model=DEFAULT_FACE, allow_fallback=True, trace_csv=None):
+def run(source, model, bundle, output, manual=None, headless=False, *, on_frame=None, bar_y=None, face_model=DEFAULT_FACE, allow_fallback=True, trace_csv=None, auto_v2=True):
     if not headless and sys.platform.startswith("linux") and not os.getenv("DISPLAY"):
         raise ValueError("Open the dashboard in a desktop session or use --headless")
     settings = config("pose")
     session = Session(Classifier.load(bundle), settings, config("display"), bar_y=bar_y,
-                      allow_fallback=allow_fallback)
+                      allow_fallback=allow_fallback, auto_v2=auto_v2)
     session.controls.select(manual)
     help_open = False
     last_rf_issue = None
@@ -132,6 +132,8 @@ def main():
                         help="Disable RIGHT fallback for baseline A/B testing")
     parser.add_argument("--trace-csv", type=Path,
                         help="Export per-frame raw RF, geometry, stable class and count state")
+    parser.add_argument("--legacy-auto", action="store_true",
+                        help="Use former AUTO recognition/counting without geometry filtering or temporal hold")
     parser.add_argument("--output", type=Path, default=Path("sessions"))
     parser.add_argument("--model", type=Path, default=Path("models/pose_landmarker_lite.task"))
     parser.add_argument("--bundle", type=Path, default=Path("artifacts/kaggle-frame-v1"))
@@ -142,7 +144,7 @@ def main():
         session, path = run(args.video if args.video is not None else args.webcam, args.model,
                             args.bundle, args.output, args.manual, args.headless, bar_y=args.bar_y,
                             face_model=args.face_model, allow_fallback=not args.left_only,
-                            trace_csv=args.trace_csv)
+                            trace_csv=args.trace_csv, auto_v2=not args.legacy_auto)
     except KeyboardInterrupt:
         parser.exit(130, "Session interrupted\n")
     except (OSError, ValueError, KeyError, RuntimeError, cv2.error) as error:
