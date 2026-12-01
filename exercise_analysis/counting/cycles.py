@@ -143,7 +143,7 @@ def measurement(exercise, pose, angles, config, visibility, aspect, *, side="LEF
             width_limit = config["Pull-up"].get("max_frontal_hip_width_over_torso",
                                                  width_limit)
         if span > width_limit * torso:
-            return None, ("Keep full pull-up body and grip visible" if exercise == "Pull-up"
+            return None, ("Keep full pull-up body and grip in view" if exercise == "Pull-up"
                           else "Use a side view")
 
         if exercise == "Push-up" and not horizontal_torso(
