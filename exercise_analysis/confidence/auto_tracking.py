@@ -116,7 +116,7 @@ def _plausible(name, pose, side, aspect, visibility, movement_angle=None,
             limit = (min(arm_shoulder.y - .30 * abs(dy),
                          nose.y - .02 * abs(dy))
                      if head_visible else
-                     arm_shoulder.y - .65 * abs(dy))
+                     arm_shoulder.y - .80 * abs(dy))
             overhead.append(wrist.y <= limit)
         # Both genuine overhead grips, or one plus straight legs, support
         # suspension rather than ordinary squat. They do not prove a bar.
