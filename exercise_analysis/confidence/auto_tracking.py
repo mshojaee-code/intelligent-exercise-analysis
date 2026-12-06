@@ -63,7 +63,11 @@ def seated_twist_geometry(pose, aspect, visibility):
             abs(k[1] - h[1]) <= 1.0 * torso
             and min(k[1] - h[1], f[1] - h[1]) >= -0.65 * torso
             and (max(abs(k[0] - h[0]), abs(f[0] - h[0])) >= .29 * torso)
-            and abs(f[1] - h[1]) <= 1.50 * torso
+            # A seated twist has feet near hip height (on the floor in
+            # front, or lifted). A standing/deep squat has ankles far
+            # BELOW the hip even when knees are bent and reach forward.
+            # The former 1.50 torso cutoff also matched squat bottoms.
+            and abs(f[1] - h[1]) <= .85 * torso
         ):
             return True
     return False
@@ -93,6 +97,9 @@ def _plausible(name, pose, side, aspect, visibility, movement_angle=None,
         # When BOTH independently observed wrists stay at/above the shoulder
         # line, it is not a suitable regular bodyweight-squat viewpoint.
         overhead = []
+        nose = pose.landmarks.get("NOSE")
+        head_visible = (nose is not None and nose.reliable(visibility)
+                        and 0 <= nose.x <= 1 and 0 <= nose.y <= 1)
         for limb in ("LEFT", "RIGHT"):
             arm_shoulder = pose.landmarks.get(limb + "_SHOULDER")
             wrist = pose.landmarks.get(limb + "_WRIST")
@@ -101,11 +108,18 @@ def _plausible(name, pose, side, aspect, visibility, movement_angle=None,
                     or not wrist.reliable(visibility)
                     or not 0 <= wrist.y <= 1):
                 continue
-            # Above, not simply level with, the shoulder: normal squats
-            # with hands stretched horizontally must remain classifiable.
-            overhead.append(wrist.y <= arm_shoulder.y - .06 * abs(dy))
-        # Two raised arms strongly support suspension; a single visible
-        # arm plus straight legs rejects a false SQUAT after an edit.
+            # A bar grip is genuinely ABOVE THE HEAD. Squat hands held
+            # in front of the face or just above the shoulders are normal
+            # and must never suppress knee flexion/counting evidence.
+            # If the head is hidden, require a much larger measured
+            # shoulder-to-wrist elevation before vetoing Squat.
+            limit = (min(arm_shoulder.y - .30 * abs(dy),
+                         nose.y - .02 * abs(dy))
+                     if head_visible else
+                     arm_shoulder.y - .65 * abs(dy))
+            overhead.append(wrist.y <= limit)
+        # Both genuine overhead grips, or one plus straight legs, support
+        # suspension rather than ordinary squat. They do not prove a bar.
         if (len(overhead) == 2 and all(overhead)) or (
                 overhead and any(overhead)
                 and movement_angle is not None and movement_angle >= 155):
